@@ -26,14 +26,14 @@
 include ../../../make-rules/shared-macros.mk
 
 COMPONENT_NAME=		pypdf
-COMPONENT_VERSION=	6.21.4
+COMPONENT_VERSION=	7.2.0
 COMPONENT_ARCHIVE_URL=	$(call pypi_url)
 COMPONENT_ARCHIVE_HASH= \
-    sha256:c8817e3f888d47a087872ded69812c1ef30cacb871d6e053e0c00bbaf0bc2163
+    sha256:b2c637b6f0be3def1f762fd8be20118736bafdffc75badab80db003d7a9ed110
 COMPONENT_PROJECT_URL=	https://github.com/py-pdf/pypdf
 COMPONENT_BUGDB=	python-mod/pypdf
 COMPONENT_ANITYA_ID=	7703
-COMPONENT_BAID=		461883
+COMPONENT_BAID=		472682
 
 # We need just a version pspdfutils is delivered with
 PYTHON_VERSIONS= 3.13
