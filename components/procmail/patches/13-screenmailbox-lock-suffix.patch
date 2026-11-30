@@ -1,0 +1,27 @@
+Fix the mailbox lock suffix bounds check
+
+Before appending the configured lock suffix to the mailbox path,
+screenmailbox() checks whether it fits in the buffer. However,
+STRLEN(lockext) evaluates to sizeof(pointer) - 1, not the length of
+the suffix. A long suffix can therefore pass the check and overflow
+the buffer when copied.
+
+Use strlen(lockext) to check the actual suffix length.
+
+This Solaris patch supplements 13-mailbox-variable-bounds.patch (upstream
+ffe01943).
+
+Upstream commit: https://github.com/BuGlessRB/procmail/commit/017593ee713109861d1b6bab17245ed119fc7ddf
+Listed at: https://github.com/BuGlessRB/procmail/pull/20
+
+--- a/src/foldinfo.c
++++ b/src/foldinfo.c
+@@ -305,7 +305,7 @@
+   if(!S_ISDIR(stbuf.st_mode))
+    { int isgrpwrite=stbuf.st_mode&S_IWGRP;
+      chp = strchr(buf,'\0');
+-     if (chp - buf + STRLEN(lockext) >= linebuf)
++     if (chp - buf + strlen(lockext) >= linebuf)
+         goto nl;			      /* not enough room for lockext */
+      strcpy(chp, lockext);
+      defdeflock=tstrdup(buf);

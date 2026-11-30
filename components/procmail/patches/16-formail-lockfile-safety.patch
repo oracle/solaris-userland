@@ -1,0 +1,125 @@
+Fix memory-safety bugs in formail and lockfile found by fuzzing
+
+Upstream commit: https://github.com/BuGlessRB/procmail/commit/e369ce52658a795602eb6bb04de124f36f1cc92e
+
+diff --git a/src/fields.c b/src/fields.c
+index 0ce0833..e52b98c 100644
+--- a/src/fields.c
++++ b/src/fields.c
+@@ -51,9 +51,10 @@ struct field**addfield(pointer,text,totlen)struct field**pointer;
+  const char*const text;const size_t totlen;    /* add field to a linked list */
+ { register struct field*p,**pp;int idlen;
+   for(pp=pointer;*pp;pp= &(*pp)->fld_next);   /* skip to the end of the list */
+-  (*pp=p=malloc(FLD_HEADSIZ+totlen))->fld_next=0;idlen=breakfield(text,totlen);
++  (*pp=p=malloc(FLD_HEADSIZ+totlen+1))->fld_next=0;idlen=breakfield(text,totlen);
+   p->id_len=idlen>0?idlen:pp==&rdheader?0:-idlen;	    /* copy contents */
+   tmemmove(p->fld_text,text,p->Tot_len=totlen);
++  ((char*)p->fld_text)[totlen]='\0';   /* terminate, so it can be printed safely */
+   return pp;
+ }
+ 
+diff --git a/src/formail.c b/src/formail.c
+index d21e548..7f83da3 100644
+--- a/src/formail.c
++++ b/src/formail.c
+@@ -144,8 +144,9 @@ static void renfield(pointer,oldl,newname,newl)struct field**const pointer;
+   p->id_len+=(int)newl-(int)oldl;p->fld_text[p->Tot_len-1]='\n';
+   p->Tot_len=(i=p->Tot_len-oldl)+newl;
+   if(newl>oldl)
+-     *pointer=p=realloc(p,FLD_HEADSIZ+p->Tot_len);
++     *pointer=p=realloc(p,FLD_HEADSIZ+p->Tot_len+1);
+   chp=p->fld_text;tmemmove(chp+newl,chp+oldl,i);tmemmove(chp,newname,newl);
++  chp[p->Tot_len]='\0';		   /* keep the field NUL-terminated */
+ }
+ 
+ static void procfields(sareply)const int sareply;
+@@ -501,9 +502,10 @@ invfield:	     { nlog("Invalid field-name:");logqnl(chp?chp:"");
+ 		       goto usg;
+ 		     }
+ 		    *afldp=fldp=
+-		     realloc(fldp,FLD_HEADSIZ+(fldp->Tot_len=lnl+i));
++		     realloc(fldp,FLD_HEADSIZ+(fldp->Tot_len=lnl+i)+1);
+ 		    if(!copied)			   /* if not squeezed on yet */
+ 		       tmemmove((char*)fldp->fld_text+lnl,chp,i);  /* do now */
++		    ((char*)fldp->fld_text)[fldp->Tot_len]='\0';
+ 		  }
+ 	      case '\0':;
+ 	    }
+@@ -619,8 +621,9 @@ nextarg:;
+ 	   if(chp[-1]==HEAD_DELIMITER)
+ 	      if((*chp!=' '&&*chp!='\t')&&fldp->Tot_len>j+1)
+ 	       { chp=j+(*afldp=fldp=
+-		  realloc(fldp,FLD_HEADSIZ+(i=fldp->Tot_len++)+1))->fld_text;
++		  realloc(fldp,FLD_HEADSIZ+(i=fldp->Tot_len++)+2))->fld_text;
+ 		 tmemmove(chp+1,chp,i-j);*chp=' ';
++		 ((char*)fldp->fld_text)[fldp->Tot_len]='\0';
+ 	       }
+ 	      else if(fldp->Tot_len<=j+2)
+ 	       { *afldp=fldp->fld_next;free(fldp);fldp= *afldp;
+@@ -813,6 +816,7 @@ splitit:       { if(!lnl)   /* did the previous mail end with an empty line? */
+ 	 }
+ 	else if(eqFrom_(buf))			 /* special case, From_ line */
+ 	 { addbuf();		       /* add it manually, readhead() didn't */
++	   chp=buf;		    /* point chp at it, fromanyway needs it */
+ 	   goto fromanyway;
+ 	 }
+ 	else if(split&&digest&&(lnl||every)&&artheadr())
+diff --git a/src/formisc.c b/src/formisc.c
+index 2437306..209cb47 100644
+--- a/src/formisc.c
++++ b/src/formisc.c
+@@ -20,11 +20,16 @@ static /*const*/char rcsid[]=
+ static const char*skipcomment(start)const char*start;
+ { for(;;)
+      switch(*++start)
+-      { case '\0':start--;
++      { case '\0':return start;		       /* stop at the end of the string */
+ 	case ')':return start;
+-	case '\\':start++;
+-	   break;	     /* Prithee, breaking the 11th commandment here: */
+-	case '(':start=skipcomment(start);	 /* Thou shalt not re-curse! */
++	case '\\':
++	   if(*++start=='\0')	       /* a trailing backslash, the string */
++	      start--;		      /* ends right here, don't skip past it */
++	   break;
++	case '(':
++	   if(!*(start=skipcomment(start)))	  /* the string ended right */
++	      return start;		     /* inside the comment, stop here */
++	   continue;		      /* skipcomment stopped at ')', skip past it */
+       }
+ }
+ 
+@@ -41,7 +46,9 @@ char*skipwords(start)char*start;		 /* skips an RFC 822 address */
+ 	      goto inc;
+ 	    }
+ 	   goto ret;
+-	case '(':start=(char*)skipcomment(start);		  /* comment */
++	case '(':
++	   if(!*(start=(char*)skipcomment(start)))	/* unterminated comment? */
++	      goto retz;				  /* stop right here */
+ 	case ' ':case '\t':case '\n':hitspc|=1;	       /* linear white space */
+ inc:	   start++;
+ 	   continue;
+@@ -87,6 +94,9 @@ normal:	   *target++= *start++;
+         while ((i = *target++ = *start++) && i != delim)
+ 	   if (i == '\\' && *start)		    /* skip quoted character */
+ 	      *target++ = *start++;
++	if(!i)				       /* the string ended, so back up */
++	 { target--;start--;		  /* to the NUL and stop there */
++	 }
+       }
+      hitspc=2;
+    }
+diff --git a/src/lockfile.c b/src/lockfile.c
+index f6cdc45..8a387ee 100644
+--- a/src/lockfile.c
++++ b/src/lockfile.c
+@@ -175,7 +175,7 @@ xusg:		       retval=EX_USAGE;
+      else if(sleepsec<0)      /* second pass, release everything we acquired */
+ 	unlink(cp);
+      else
+-      { time_t t;int permanent;gid_t gid=getgid();
++      { time_t t=time((time_t*)0);int permanent;gid_t gid=getgid();
+ 	if(setgid(gid)||getegid()!=gid)	      /* just to be on the safe side */
+ 	   goto sp;
+ stilv:	virgin=0;permanent=nfsTRY;

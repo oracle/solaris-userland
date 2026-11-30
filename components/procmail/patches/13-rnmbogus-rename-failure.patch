@@ -1,0 +1,23 @@
+Return failure when the bogus mailbox rename destination is too long
+
+If the destination exceeds the buffer limit, rnmbogus() skips the
+rename but still logs success and returns zero. Return failure instead
+so callers can take their existing error paths.
+
+This Solaris patch supplements 13-mailbox-variable-bounds.patch (upstream
+ffe01943).
+
+Upstream commit: https://github.com/BuGlessRB/procmail/commit/97f8b8cb559e9dff18cce88c85d1b9f73821d69c
+Listed at: https://github.com/BuGlessRB/procmail/pull/19
+
+--- a/src/foldinfo.c
++++ b/src/foldinfo.c
+@@ -71,6 +71,8 @@
+         return 1;
+       }
+    }
++  else
++     return 1;
+   syslog(LOG_CRIT,renbogus,name,buf2);
+   return 0;
+ }

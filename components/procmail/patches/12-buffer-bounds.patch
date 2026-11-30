@@ -1,0 +1,32 @@
+Clamp down potential buffer overflows.
+
+Upstream commit: https://github.com/BuGlessRB/procmail/commit/c806085a2b23451e90f6f6a3293e643872a3e2dd
+
+diff --git a/src/formail.c b/src/formail.c
+index 23c251f..d21e548 100644
+--- a/src/formail.c
++++ b/src/formail.c
+@@ -219,7 +219,9 @@ static char*getsender(namep,fldp,headreply)char*namep;struct field*fldp;
+   if(i>=0&&(i!=maxindex(sest)||fldp==rdheader))		  /* found anything? */
+    { char*saddr;char*tmp;			     /* determine the weight */
+      nowm=areply&&headreply?headreply==1?sest[i].wrepl:sest[i].wrrepl:i;chp+=j;
+-     tmp=malloc((j=fldp->Tot_len-j) + 1);tmemmove(tmp,chp,j);(chp=tmp)[j-1]='\0';
++     tmp = malloc((j = fldp->Tot_len - j) + 2);	    /* 2 spare for <> delims */
++     tmemmove(tmp, chp, j);
++     chp = tmp; tmp[j - 1] = '\0';
+      if(sest[i].head==From_)
+       { char*pastad;
+ 	if(strchr(saddr=chp,'\n'))		     /* multiple From_ lines */
+diff --git a/src/from.c b/src/from.c
+index df4ba58..63cc154 100644
+--- a/src/from.c
++++ b/src/from.c
+@@ -40,7 +40,7 @@ const char*skipFrom_(startchar,tobesentp)const char*startchar;long*tobesentp;
+ 			  /* tries to locate the timestamp on the From_ line */
+ static char*findtstamp(start,end)const char*start,*end;
+ { end-=25;
+-  if(*start==' '&&(++start==end||*start==' '&&++start==end))
++  if(*start == ' ' && (++start >= end || *start == ' ' && ++start >= end))
+      return (char*)start-1;
+   start=skpspace(start);start+=strcspn(start," \t\n");	/* jump over address */
+   if(skpspace(start)>=end)			       /* enough space left? */

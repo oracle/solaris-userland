@@ -1,0 +1,43 @@
+Drop privileges, just in case.
+
+Upstream commit: https://github.com/BuGlessRB/procmail/commit/0f6a83beea516e4f7d11125430683c2b45621882
+
+diff --git a/.gitignore b/.gitignore
+new file mode 100644
+index 0000000..2709632
+--- /dev/null
++++ b/.gitignore
+@@ -0,0 +1,18 @@
++*~
++Makefile
++*.o
++*.log
++*.0
++autoconf.h
++config.check
++src/setid
++src/mailstat
++src/lockfile
++src/formail
++src/procmail
++src/recommend
++*.init
++man/*.[15]
++man/man.sed*
++new/*
++suid.sh
+diff --git a/src/procmail.c b/src/procmail.c
+index 2e1f603..e7626e5 100644
+--- a/src/procmail.c
++++ b/src/procmail.c
+@@ -565,7 +565,9 @@ Setuser: { gid=auth_whatgid(pass);uid=auth_whatuid(pass);
+      if(succeed)				     /* should we panic now? */
+ mailed: retval=EXIT_SUCCESS;		  /* we're home free, mail delivered */
+    }
+-  unlock(&loclock);Terminate();
++  unlock(&loclock);
++  setids();
++  Terminate();
+ }
+ 
+ static void usage P((void))

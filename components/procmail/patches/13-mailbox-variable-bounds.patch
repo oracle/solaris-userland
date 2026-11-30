@@ -1,0 +1,105 @@
+Buffer overflow hardening.
+
+Upstream commit: https://github.com/BuGlessRB/procmail/commit/ffe0194325adb00d478cdd99f3cac1298e05ca86
+
+diff --git a/src/foldinfo.c b/src/foldinfo.c
+index 48b83e2..5bb7913 100644
+--- a/src/foldinfo.c
++++ b/src/foldinfo.c
+@@ -55,17 +55,21 @@ int rnmbogus(name,stbuf,i,dolog)const char*const name;	      /* move a file */
+  const struct stat*const stbuf;const int i,dolog;	   /* out of the way */
+ { static const char renbogus[]="Renamed bogus \"%s\" into \"%s\"",
+    renfbogus[]="Couldn't rename bogus \"%s\" into \"%s\"",
+-   bogusprefix[]=BOGUSprefix;char*p;
+-  p=strchr(strcpy(strcpy(buf2+i,bogusprefix)+STRLEN(bogusprefix),
+-   getenv(lgname)),'\0');
+-  *p++='.';ultoan((unsigned long)stbuf->st_ino,p);	  /* i-node numbered */
+-  if(dolog)
+-   { nlog("Renaming bogus mailbox \"");elog(name);elog("\" info");
+-     logqnl(buf2);
+-   }
+-  if(rename(name,buf2))			   /* try and move it out of the way */
+-   { syslog(LOG_ALERT,renfbogus,name,buf2);		 /* danger!  danger! */
+-     return 1;
++   bogusprefix[]=BOGUSprefix;
++  char *p = getenv(lgname);
++  if (i + STRLEN(bogusprefix) + strlen(p) + 1
++    + (sizeof(stbuf->st_ino) * 8 + 7) / 3 <= linebuf)
++   { p = strchr(strcpy(strcpy(buf2 + i, bogusprefix) + STRLEN(bogusprefix),
++                       p), '\0');
++     *p++='.';ultoan((unsigned long)stbuf->st_ino,p);	  /* i-node numbered */
++     if(dolog)
++      { nlog("Renaming bogus mailbox \"");elog(name);elog("\" info");
++        logqnl(buf2);
++      }
++     if(rename(name,buf2))		   /* try and move it out of the way */
++      { syslog(LOG_ALERT,renfbogus,name,buf2);		 /* danger!  danger! */
++        return 1;
++      }
+    }
+   syslog(LOG_CRIT,renbogus,name,buf2);
+   return 0;
+@@ -298,7 +302,10 @@ int screenmailbox(chp,egid,doautoforward)
+    }
+   if(!S_ISDIR(stbuf.st_mode))
+    { int isgrpwrite=stbuf.st_mode&S_IWGRP;
+-     strcpy(chp=strchr(buf,'\0'),lockext);
++     chp = strchr(buf,'\0');
++     if (chp - buf + STRLEN(lockext) >= linebuf)
++        goto nl;			      /* not enough room for lockext */
++     strcpy(chp, lockext);
+      defdeflock=tstrdup(buf);
+      if(!isgrpwrite&&!lstat(defdeflock,&stbuf)&&stbuf.st_uid!=uid&&
+       stbuf.st_uid!=ROOT_uid)
+diff --git a/src/mailfold.c b/src/mailfold.c
+index ba46d92..42dc927 100644
+--- a/src/mailfold.c
++++ b/src/mailfold.c
+@@ -200,8 +200,11 @@ int writefolder(boxname,linkfolder,source,len,ignwerr,dolock)
+      type=ft_PIPE;
+      goto dumpc;
+    }
+-  if(boxname!=buf)
++  if (boxname != buf)
++   { if (strlen(boxname) >= linebuf)
++       goto retf;
+      strcpy(buf,boxname);		 /* boxname can be found back in buf */
++   }
+   if(linkfolder)		    /* any additional directories specified? */
+    { size_t blen;
+      if(blen=Tmnate-linkfolder)		       /* copy the names into safety */
+diff --git a/src/variables.c b/src/variables.c
+index 50c5258..b434295 100644
+--- a/src/variables.c
++++ b/src/variables.c
+@@ -103,8 +103,11 @@ void retStdout(newmyenv,fail,unset)		/* see note on primeStdout() */
+   retbStdout(newmyenv);
+   var=newmyenv+ioffsetof(struct dynstring,ename[0]);	    /* setup to copy */
+   p=strchr(var,'=');			       /* the variable name into buf */
+-  tmemmove(buf,var,p-var);			     /* so that we can check */
+-  buf[p-var]='\0';						/* for magic */
++  if (p - var < linebuf)
++   { tmemmove(buf, var, p - var);		     /* so that we can check */
++     buf[p - var] = '\0';					/* for magic */
++   } else
++     buf[0] = '\0';				  /* too long to check magic */
+   if(fail)
+      asenvtext(p+1);	  /* we always have to update the pointers for these */
+   else
+@@ -141,10 +144,12 @@ void setval(name,value)const char*const name,*const value;  /* destroys buf2 */
+ 
+ void setdef(name,value)const char*const name,*const value;
+ { char*p;
+-  strcpy(buf,name);				 /* insert the variable name */
+-  p=strchr(buf,'\0');					   /* (find the end) */
+-  *p++='=';						       /* then the = */
+-  eputenv(value,p);			/* expand the value and call sputenv */
++  if (strlen(name) + strlen(value) < linebuf) {
++    strcpy(buf, name);				 /* insert the variable name */
++    p = strchr(buf,'\0');				   /* (find the end) */
++    *p++ = '=';						       /* then the = */
++    eputenv(value, p);			/* expand the value and call sputenv */
++  }
+ }
+ 
+ const char*tgetenv(a)const char*const a;

@@ -1,0 +1,29 @@
+Fixes buffer overflows and memory corruption.
+
+This Solaris patch adapts Fedora's Formail crash fix.
+Listed at: https://src.fedoraproject.org/rpms/procmail/blob/rawhide/f/procmail-3.22-crash-fix.patch
+
+Apply after 12-buffer-bounds.patch, which provides space for the extra
+getsender() terminator. Keep the Babyl start flag initialized.
+
+--- a/src/formail.c
++++ b/src/formail.c
+@@ -222,7 +222,8 @@
+      tmp = malloc((j = fldp->Tot_len - j) + 2);	    /* 2 spare for <> delims */
+      tmemmove(tmp, chp, j);
+      chp = tmp; tmp[j - 1] = '\0';
+-     if(sest[i].head==From_)
++     chp[j]='\0';
++       if(sest[i].head==From_)
+       { char*pastad;
+ 	if(strchr(saddr=chp,'\n'))		     /* multiple From_ lines */
+ 	   nowm-=2;				    /* aren't as trustworthy */
+@@ -366,7 +367,7 @@
+ 
+ int main(lastm,argv)int lastm;const char*const argv[];
+ { int i,split=0,force=0,bogus=1,every=0,headreply=0,digest=0,nowait=0,keepb=0,
+-   minfields=(char*)progid-(char*)progid,conctenate=0,babyl=0,babylstart,
++   minfields=(char*)progid-(char*)progid,conctenate=0,babyl=0,babylstart=0,
+    berkeley=0,forgetclen;
+   long maxlen,ctlength;FILE*idcache=0;pid_t thepid;
+   size_t j,lnl,escaplen;char*chp,*namep,*escap=ESCAP;

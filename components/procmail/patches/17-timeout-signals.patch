@@ -1,0 +1,25 @@
+Fix lck_DELAYSIG leak in the timeout handler
+
+Upstream commit: https://github.com/BuGlessRB/procmail/commit/8b379c4f536320abafd524fd4ccfedaf3f387f54
+
+diff --git a/src/pipes.c b/src/pipes.c
+index 88d11f5..9d0640c 100644
+--- a/src/pipes.c
++++ b/src/pipes.c
+@@ -48,10 +48,14 @@ void inittmout(progname)const char*const progname;
+ 
+ void ftimeout P((void))
+ { alarm(0); alrmtime=0; toutflag=1;			 /* careful, killing */
+-  lcking |= lck_DELAYSIG;
++  lcking |= lck_DELAYSIG;	       /* defer Terminate while we log */
+   nlog("Timeout, ");
+   elog(pidchild>0&&!kill(pidchild,SIGTERM)?"terminating":"was waiting for");
+-  logqnl(lastexec);signal(SIGALRM,(void(*)())ftimeout);
++  logqnl(lastexec);
++  lcking &= ~lck_DELAYSIG;		/* restore normal signal semantics */
++  if(nextexit==1)		       /* reap a termination signal that */
++     Terminate();			     /* arrived while we were logging */
++  signal(SIGALRM,(void(*)())ftimeout);
+ }
+ 
+ void resettmout P((void))

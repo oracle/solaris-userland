@@ -1,0 +1,112 @@
+Harden memory safety in rcfile parsing, logging, and lock handling
+
+Upstream commit: https://github.com/BuGlessRB/procmail/commit/608e7ac9aee6eae6b41b84cfa62f9def62cad43a
+
+diff --git a/src/authenticate.c b/src/authenticate.c
+index 1f6cd6f..5e2b3d5 100644
+--- a/src/authenticate.c
++++ b/src/authenticate.c
+@@ -193,7 +193,7 @@ const char*auth_mailboxname(pass)auth_identity*const pass;
+       strlen(pass->pw->pw_name)+1+STRLEN(MAILSPOOLSUFFIX))))
+ 	return "";
+      strcpy(pass->mbox,mailspooldir);
+-     ;{ char*p,*n;size_t i;int c;
++     ;{ char*p,*n;size_t i;int c=0;
+ 	for(p=pass->mbox+STRLEN(mailspooldir),n=pass->pw->pw_name,
+ 	 i=MAILSPOOLHASH;i--;*p++='/')
+ 	 { if(*n)
+diff --git a/src/cstdio.c b/src/cstdio.c
+index d444057..c8ff1d6 100644
+--- a/src/cstdio.c
++++ b/src/cstdio.c
+@@ -196,12 +196,15 @@ int getlline(target,end)char*target,*end;
+      switch(getbl(chp2=target,end))			   /* read line-wise */
+       { case -1:overflow=1;
+ 	case 1:
+-	   if(*(target=strchr(target,'\0')-1)=='\\')
+-	    { if(chp2!=target)				  /* non-empty line? */
+-		 target++;		      /* then preserve the backslash */
+-	      if(target>=end-2)			  /* space enough for getbl? */
+-		 target=end-linebuf,overflow=1;		/* toss what we have */
+-	      continue;
++	   ;{ char*eol;
++	      if((eol=strchr(target,'\0'))>chp2&&eol[-1]=='\\')
++	       { target=eol-1;
++		 if(chp2!=target)			  /* non-empty line? */
++		    target++;		      /* then preserve the backslash */
++		 if(target>=end-2)			  /* space enough for getbl? */
++		    target=end-linebuf,overflow=1;	/* toss what we have */
++		 continue;
++	       }
+ 	    }
+ 	case 0:
+ 	   if(overflow)
+diff --git a/src/goodies.c b/src/goodies.c
+index 538afab..dc52e37 100644
+--- a/src/goodies.c
++++ b/src/goodies.c
+@@ -94,7 +94,7 @@ Quoted:	   switch(i)
+ 		    goto nodelim;
+ 	    }
+ 	   if(got>NORMAL_TEXT)
+-noesc:	      *p++='\\';		/* nothing to escape, just echo both */
++noesc:	      CHECKINC();*p++='\\';	/* nothing to escape, just echo both */
+ 	   break;
+ 	case '`':
+ 	   if(got==SINGLE_QUOTED)
+diff --git a/src/locking.c b/src/locking.c
+index a5a0238..a7a2e6d 100644
+--- a/src/locking.c
++++ b/src/locking.c
+@@ -23,7 +23,8 @@ static /*const*/char rcsid[]=
+ char*globlock;
+ 
+ int lockit(name,lockp)char*name;char**const lockp;
+-{ int permanent=nfsTRY,triedforce=0,locktype=doLOCK;struct stat stbuf;time_t t;
++{ int permanent=nfsTRY,triedforce=0,locktype=doLOCK;struct stat stbuf;
++  time_t t=time((time_t*)0);
+   zombiecollect();
+   if(*lockp)
+    { if(!strcmp(name,*lockp))	/* compare the previous lockfile to this one */
+diff --git a/src/mailfold.c b/src/mailfold.c
+index 42dc927..664d78a 100644
+--- a/src/mailfold.c
++++ b/src/mailfold.c
+@@ -350,7 +350,7 @@ void logabstract(lstfolder)const char*const lstfolder;
+ 	if(!nextexit&&				/* don't reenter malloc/free */
+ 	 (chp=egrepin(NSUBJECT,chp,(long)(thebody-chp),0)))
+ 	 { size_t subjlen;
+-	   for(chp2= --chp;*--chp2!='\n';);
++	   for(chp2= --chp;chp2>themail.p&&*--chp2!='\n';);
+ 	   if((subjlen=chp-++chp2)>MAXSUBJECTSHOW)
+ 	      subjlen=MAXSUBJECTSHOW;		    /* keep it within bounds */
+ 	   ((char*)tmemmove(buf,chp2,subjlen))[subjlen]='\0';detab(buf);
+diff --git a/src/misc.c b/src/misc.c
+index 61d62c3..afdbd3e 100644
+--- a/src/misc.c
++++ b/src/misc.c
+@@ -40,7 +40,8 @@ void elog(newt)const char*const newt;
+   if(lnew&&				/* if this is not a forced flush and */
+    (lmax>=i||		      /* either we have enough room in the buffer or */
+     (MAXlogbuf>=i&&			 /* the buffer won't get too big and */
+-     !nextexit)))	    /* we're not in a signal handler, then it's safe */
++     !nextexit				    /* we're not in a signal handler */
++     && !(lcking&lck_LOGGING))))
+    { if(i>lmax)				      /* to use or expand the buffer */
+       { char*p;size_t newmax=lmax*2;	 /* exponential expansion by default */
+ 	if(i>newmax)				   /* ...unless we need more */
+diff --git a/src/pipes.c b/src/pipes.c
+index 177c144..88d11f5 100644
+--- a/src/pipes.c
++++ b/src/pipes.c
+@@ -47,7 +47,9 @@ void inittmout(progname)const char*const progname;
+ }
+ 
+ void ftimeout P((void))
+-{ alarm(0);alrmtime=0;toutflag=1;nlog("Timeout, ");	 /* careful, killing */
++{ alarm(0); alrmtime=0; toutflag=1;			 /* careful, killing */
++  lcking |= lck_DELAYSIG;
++  nlog("Timeout, ");
+   elog(pidchild>0&&!kill(pidchild,SIGTERM)?"terminating":"was waiting for");
+   logqnl(lastexec);signal(SIGALRM,(void(*)())ftimeout);
+ }

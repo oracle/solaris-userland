@@ -1,0 +1,26 @@
+Add missing braces after if in the recipe parser
+
+When CHECKINC() was added after if(got>NORMAL_TEXT), the missing braces
+left the following backslash write outside the condition. As a result,
+unquoted escapes such as \q incorrectly retained the backslash.
+
+This Solaris patch supplements 15-memory-safety.patch (upstream
+608e7ac9).
+
+Upstream commit: https://github.com/BuGlessRB/procmail/commit/4e520e24e3ceb3f191a9df1e39de344c7315f7af
+Listed at: https://github.com/BuGlessRB/procmail/pull/21
+
+--- a/src/goodies.c
++++ b/src/goodies.c
+@@ -94,7 +94,10 @@
+ 		    goto nodelim;
+ 	    }
+ 	   if(got>NORMAL_TEXT)
+-noesc:	      CHECKINC();*p++='\\';	/* nothing to escape, just echo both */
++	    {
++noesc:	      CHECKINC();
++	      *p++='\\';		/* nothing to escape, just echo both */
++	    }
+ 	   break;
+ 	case '`':
+ 	   if(got==SINGLE_QUOTED)
