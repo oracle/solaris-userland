@@ -80,6 +80,8 @@ CMAKE_PREFIX=/usr/llvm/$(LLVM_VERSION)
 include $(WS_MAKE_RULES)/common.mk
 
 PYTHON_VERSION = 3.11
+# LLVM 13's test configuration uses modules removed from newer Python releases.
+CMAKE_OPTIONS += -DPython3_EXECUTABLE:FILEPATH="$(PYTHON)"
 PKG_MACROS += PYVER="$(PYTHON_VERSION)"
 PKG_MACROS += LLVM_VERSION="$(LLVM_VERSION)"
 
@@ -137,6 +139,8 @@ COMPONENT_POST_INSTALL_ACTION += \
 
 # The component uses check target for unit tests.
 COMPONENT_TEST_TARGETS = check
+# lit defaults to the host CPU count, independently of make's job limit.
+COMPONENT_TEST_ENV += LIT_OPTS="-j$(COMPONENT_MAKE_JOBS)"
 
 # Results output is slightly different on Intel vs. SPARC.
 COMPONENT_TEST_MASTER = \

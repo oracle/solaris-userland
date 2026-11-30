@@ -1,0 +1,107 @@
+From 1c02c8f6fcbea1750e0c50c8a22af29b19588d72 Mon Sep 17 00:00:00 2001
+From: Mikhail Goncharov <goncharov.mikhail@gmail.com>
+Date: Wed, 19 Feb 2025 07:41:27 +0100
+Subject: [PATCH] [clang] fix use after free in
+ clang/tools/c-index-test/c-index-test.c (#127063)
+
+recent change e76739eeb952940b2979c70ba44a28fecf592695 has exposed
+use after free in GetCursorSource() function that returned pointer to
+a disposed CXString
+
+Adapt paths and context to LLVM 13.0.1. Preserve the existing expansion/
+spelling location choices. GetCursorSource returns an owned basename (or an
+unmanaged invalid-location literal); all three callers dispose it after use.
+Required when createRef(StringRef) copies file names.
+PR: https://github.com/llvm/llvm-project/pull/127063
+Upstream: https://github.com/llvm/llvm-project/commit/1c02c8f6fcbea1750e0c50c8a22af29b19588d72
+
+--- a/tools/clang/tools/c-index-test/c-index-test.c
++++ b/tools/clang/tools/c-index-test/c-index-test.c
+@@ -1156,7 +1156,21 @@
+   }
+ }
+ 
+-static const char* GetCursorSource(CXCursor Cursor) {
++static CXString createCXString(const char *CS) {
++  CXString Str;
++  Str.data = (const void *)CS;
++  Str.private_flags = 0;
++  return Str;
++}
++
++static CXString duplicateCXString(const char *CS) {
++  CXString Str;
++  Str.data = strdup(CS);
++  Str.private_flags = 1; // CXS_Malloc
++  return Str;
++}
++
++static CXString GetCursorSource(CXCursor Cursor) {
+   CXSourceLocation Loc = clang_getCursorLocation(Cursor);
+   CXString source;
+   CXFile file;
+@@ -1164,20 +1178,12 @@
+   source = clang_getFileName(file);
+   if (!clang_getCString(source)) {
+     clang_disposeString(source);
+-    return "<invalid loc>";
+-  }
+-  else {
+-    const char *b = basename(clang_getCString(source));
+-    clang_disposeString(source);
+-    return b;
+-  }
+-}
+-
+-static CXString createCXString(const char *CS) {
+-  CXString Str;
+-  Str.data = (const void *) CS;
+-  Str.private_flags = 0;
+-  return Str;
++    return createCXString("<invalid loc>");
++  }
++  const char *b = basename(clang_getCString(source));
++  CXString result = duplicateCXString(b);
++  clang_disposeString(source);
++  return result;
+ }
+ 
+ /******************************************************************************/
+@@ -1302,8 +1308,10 @@
+     CXSourceLocation Loc = clang_getCursorLocation(Cursor);
+     unsigned line, column;
+     clang_getSpellingLocation(Loc, 0, &line, &column, 0);
+-    printf("// %s: %s:%d:%d: ", FileCheckPrefix,
+-           GetCursorSource(Cursor), line, column);
++    CXString source = GetCursorSource(Cursor);
++    printf("// %s: %s:%d:%d: ", FileCheckPrefix, clang_getCString(source), line,
++           column);
++    clang_disposeString(source);
+     PrintCursor(Cursor, Data->CommentSchemaFile);
+     PrintCursorExtent(Cursor);
+     if (clang_isDeclaration(Cursor.kind)) {
+@@ -1372,8 +1380,10 @@
+       if (Ref.kind == CXCursor_NoDeclFound) {
+         /* Nothing found here; that's fine. */
+       } else if (Ref.kind != CXCursor_FunctionDecl) {
+-        printf("// %s: %s:%d:%d: ", FileCheckPrefix, GetCursorSource(Ref),
+-               curLine, curColumn);
++        CXString CursorSource = GetCursorSource(Ref);
++        printf("// %s: %s:%d:%d: ", FileCheckPrefix,
++               clang_getCString(CursorSource), curLine, curColumn);
++        clang_disposeString(CursorSource);
+         PrintCursor(Ref, Data->CommentSchemaFile);
+         printf("\n");
+       }
+@@ -1399,7 +1409,10 @@
+       clang_disposeString(USR);
+       return CXChildVisit_Recurse;
+     }
+-    printf("// %s: %s %s", FileCheckPrefix, GetCursorSource(C), cstr);
++    CXString CursorSource = GetCursorSource(C);
++    printf("// %s: %s %s", FileCheckPrefix, clang_getCString(CursorSource),
++           cstr);
++    clang_disposeString(CursorSource);
+ 
+     PrintCursorExtent(C);
+     printf("\n");
