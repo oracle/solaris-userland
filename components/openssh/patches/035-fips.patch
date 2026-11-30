@@ -335,21 +335,25 @@
  	"ssh-ed25519-cert-v01@openssh.com," \
  	"ecdsa-sha2-nistp256-cert-v01@openssh.com," \
  	"ecdsa-sha2-nistp384-cert-v01@openssh.com," \
-@@ -62,14 +77,36 @@ "rsa-sha2-512," \
+@@ -62,14 +77,40 @@ "rsa-sha2-512," \
  	"rsa-sha2-256," \
  	"ssh-mldsa44-ed25519"
  
 -#define	KEX_SERVER_ENCRYPT \
 +#define	KEX_DEFAULT_PK_ALG_FIPS \
++	"ssh-ed25519-cert-v01@openssh.com," \
 +	"ecdsa-sha2-nistp256-cert-v01@openssh.com," \
 +	"ecdsa-sha2-nistp384-cert-v01@openssh.com," \
 +	"ecdsa-sha2-nistp521-cert-v01@openssh.com," \
++	"sk-ssh-ed25519-cert-v01@openssh.com," \
 +	"sk-ecdsa-sha2-nistp256-cert-v01@openssh.com," \
 +	"rsa-sha2-512-cert-v01@openssh.com," \
 +	"rsa-sha2-256-cert-v01@openssh.com," \
++	"ssh-ed25519," \
 +	"ecdsa-sha2-nistp256," \
 +	"ecdsa-sha2-nistp384," \
 +	"ecdsa-sha2-nistp521," \
++	"sk-ssh-ed25519@openssh.com," \
 +	"sk-ecdsa-sha2-nistp256@openssh.com," \
 +	"rsa-sha2-512," \
 +	"rsa-sha2-256"
@@ -375,7 +379,7 @@
  	"umac-64-etm@openssh.com," \
  	"umac-128-etm@openssh.com," \
  	"hmac-sha2-256-etm@openssh.com," \
-@@ -81,7 +118,42 @@ "hmac-sha2-256," \
+@@ -81,7 +122,42 @@ "hmac-sha2-256," \
  	"hmac-sha2-512," \
  	"hmac-sha1"
  
@@ -469,8 +473,8 @@
  This is used by
  .Pa /etc/rc
  to generate new host keys.
-+If OpenSSL is running in FIPS-140 mode, only rsa and ecdsa host
-+keys are generated.
++If OpenSSL is running in FIPS-140 mode, only rsa, ecdsa and ed25519
++host keys are generated.
  .It Fl a Ar rounds
  When saving a private key, this option specifies the number of KDF
  (key derivation function, currently
@@ -509,7 +513,7 @@
  #ifdef WITH_OPENSSL
  		{ "rsa", "RSA" ,_PATH_HOST_RSA_KEY_FILE },
  		{ "ecdsa", "ECDSA",_PATH_HOST_ECDSA_KEY_FILE },
-@@ -1046,7 +1054,20 @@ { "mldsa44-ed25519", "MLDSA44-ED25519",
+@@ -1046,7 +1054,23 @@ { "mldsa44-ed25519", "MLDSA44-ED25519",
  		     _PATH_HOST_MLDSA44_ED25519_KEY_FILE },
  #endif
  		{ NULL, NULL, NULL }
@@ -522,6 +526,9 @@
 +                { "rsa", "RSA" ,_PATH_HOST_RSA_KEY_FILE },
 +                { "ecdsa", "ECDSA",_PATH_HOST_ECDSA_KEY_FILE },
 +#endif /* WITH_OPENSSL */
++#ifdef OPENSSL_HAS_ED25519
++		{ "ed25519", "ED25519", _PATH_HOST_ED25519_KEY_FILE },
++#endif
 +                { NULL, NULL, NULL }
 +	},
 +        *key_types = ssh_FIPS_mode() ? key_types_fips : key_types_dflt;
@@ -530,7 +537,7 @@
  
  	uint32_t bits = 0;
  	int first = 0;
-@@ -3388,6 +3409,10 @@ seed_rng();
+@@ -3388,6 +3412,10 @@ seed_rng();
  
  	log_init(argv[0], SYSLOG_LEVEL_INFO, SYSLOG_FACILITY_USER, 1);
  
@@ -541,7 +548,7 @@
  	msetlocale();
  
  	/* we need this for the home * directory.  */
-@@ -3837,7 +3862,12 @@ goto done;
+@@ -3837,7 +3865,12 @@ goto done;
  	}
  
  	if (key_type_name == NULL)
@@ -862,7 +869,7 @@
  extern const struct sshkey_impl sshkey_ecdsa_nistp256_impl;
  extern const struct sshkey_impl sshkey_ecdsa_nistp256_cert_impl;
  extern const struct sshkey_impl sshkey_ecdsa_nistp384_impl;
-@@ -129,13 +127,38 @@ /* .keybits = */	0,
+@@ -129,13 +127,44 @@ /* .keybits = */	0,
  	/* .funcs = */		NULL,
  };
  
@@ -871,6 +878,12 @@
 +#define	keyimpls (ssh_FIPS_mode() ? keyimpls_fips : keyimpls_dflt)
 +
 +const struct sshkey_impl * const keyimpls_fips[] = {
++#ifdef OPENSSL_HAS_ED25519
++	&sshkey_ed25519_impl,
++	&sshkey_ed25519_cert_impl,
++	&sshkey_ed25519_sk_impl,
++	&sshkey_ed25519_sk_cert_impl,
++#endif
 +#ifdef WITH_OPENSSL
 +	&sshkey_ecdsa_nistp256_impl,
 +	&sshkey_ecdsa_nistp256_cert_impl,
@@ -903,7 +916,7 @@
  #ifdef USE_MLDSA
  	&sshkey_mldsa44_ed25519_impl,
  	&sshkey_mldsa44_ed25519_cert_impl,
-@@ -147,12 +170,10 @@ &sshkey_ecdsa_nistp384_impl,
+@@ -147,12 +176,10 @@ &sshkey_ecdsa_nistp384_impl,
  	&sshkey_ecdsa_nistp384_cert_impl,
  	&sshkey_ecdsa_nistp521_impl,
  	&sshkey_ecdsa_nistp521_cert_impl,
