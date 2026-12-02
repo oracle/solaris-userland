@@ -1,0 +1,61 @@
+Preserve ESC/P column interleaving after a one-row black-head override.
+Keep allocation, packing and flushing on the same banded path.
+Locally authored follow-up to the upstream ESC/P geometry fix.
+Upstream report: https://github.com/OpenPrinting/cups-filters/security/advisories/GHSA-9vp4-c3p9-hqc7
+
+--- a/filter/rastertoescpx.c
++++ b/filter/rastertoescpx.c
+@@ -965,10 +965,10 @@
+   }
+ 
+   if (DotRowCount < 1 || DotRowStep < 1 ||
+       DotRowCount > INT_MAX / DotRowStep ||
+-      ((DotRowCount > 1 || DotRowStep > 1) &&
++      ((DotRowCount > 1 || DotRowStep > 1 || DotColStep > 1) &&
+        ((size_t)DotColStep > sizeof(DotBands) / sizeof(DotBands[0]) ||
+         (size_t)DotRowStep >
+             sizeof(DotBands) / sizeof(DotBands[0]) / (size_t)DotColStep)))
+   {
+     fputs("ERROR: Invalid ESC/P row geometry\n", stderr);
+@@ -996,8 +996,8 @@
+ 
+   fprintf(stderr, "DEBUG: model_number = %x\n", ppd->model_number);
+ 
+-  if (DotRowMax > 1)
++  if (DotRowMax > 1 || DotColStep > 1)
+   {
+     //
+     // Compute offsets for the color jets on the print head...
+     //
+@@ -1249,8 +1249,8 @@
+   // Output the last bands of print data as necessary...
+   //
+ 
+-  if (DotRowMax > 1)
++  if (DotRowMax > 1 || DotColStep > 1)
+   {
+     //
+     // Move the remaining bands to the used or avail lists...
+     //
+@@ -1808,8 +1808,8 @@
+     cfDitherLine(DitherStates[plane], DitherLuts[plane], InputBuffer + plane,
+                    PrinterPlanes, OutputBuffers[plane]);
+ 
+-    if (DotRowMax == 1)
++    if (DotRowMax == 1 && DotColStep == 1)
+     {
+       //
+       // Handle microweaved output...
+       //
+@@ -1917,10 +1917,10 @@
+     }
+   }
+ 
+-  if (DotRowMax == 1)
++  if (DotRowMax == 1 && DotColStep == 1)
+     OutputFeed ++;
+ }
+ 
+ 
+ //
+ // 'main()' - Main entry and processing of driver.

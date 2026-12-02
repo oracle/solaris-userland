@@ -1,0 +1,64 @@
+Validate PCL page-count field widths without signed overflow.
+Emit widths that cannot be represented as int as literal format text.
+Locally authored follow-up to the upstream PCL substitutions fix.
+
+--- a/filter/pcl-common.c
++++ b/filter/pcl-common.c
+@@ -25,6 +25,7 @@
+ #include <ppd/ppd-filter.h>
+ #include "pcl-common.h"
+ #include <ctype.h>
++#include <limits.h>
+ #include <math.h>
+ 
+ 
+@@ -205,9 +206,11 @@
+           int        page_count)	// I - Page count
+ {
+   const char	*spec;			// Start of format specifier
++  int		digit;			// Current field-width digit
+   int		width;			// Field width
+   int		zero_pad;		// Zero-pad output?
+   int		have_width;		// Width was specified?
++  int		width_overflow;		// Field width is not representable?
+ 
+ 
+   if (!format)
+@@ -240,6 +243,7 @@
+     width = 0;
+     zero_pad = 0;
+     have_width = 0;
++    width_overflow = 0;
+ 
+     if (*format == '0')
+     {
+@@ -249,15 +253,25 @@
+ 
+     while (isdigit((unsigned char)*format))
+     {
++      digit = *format - '0';
+       have_width = 1;
+-      width = width * 10 + (*format - '0');
++
++      if (!width_overflow)
++      {
++        if (width > (INT_MAX - digit) / 10)
++          width_overflow = 1;
++        else
++          width = width * 10 + digit;
++      }
++
+       format ++;
+     }
+ 
+     // Only integer page-count substitutions are supported here. Emit any
+-    // other format sequence literally instead of interpreting PPD data as a
+-    // general printf format string.
+-    if (*format == 'd' || *format == 'i' || *format == 'u')
++    // other or oversized format sequence literally instead of interpreting
++    // PPD data as a general printf format string.
++    if (!width_overflow &&
++        (*format == 'd' || *format == 'i' || *format == 'u'))
+     {
+       if (zero_pad && have_width)
+         printf("%0*d", width, page_count);

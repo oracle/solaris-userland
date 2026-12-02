@@ -1,0 +1,35 @@
+Locally authored fix, approved for Bug 40308253.
+Validate ESC/P row feed before narrowing and softweave schedule arithmetic.
+Preserve zero as the automatic-feed sentinel.
+Upstream submission pending.
+
+--- a/filter/rastertoescpx.c
++++ b/filter/rastertoescpx.c
+@@ -921,6 +921,12 @@
+   }
+   else
+   {
++    if (header->cupsRowFeed > (unsigned)INT_MAX)
++    {
++      fputs("ERROR: Unsupported ESC/P row feed\n", stderr);
++      exit(1);
++    }
++
+     DotRowCount = header->cupsRowCount;
+     DotRowFeed  = header->cupsRowFeed;
+     DotRowStep  = header->cupsRowStep % 100;
+@@ -1088,6 +1094,14 @@
+ 
+       fprintf(stderr, "DEBUG: Auto DotRowFeed = %d, modrow=%d...\n",
+               DotRowFeed, modrow);
++    }
++
++    // y is incremented modrow times, including the final for increment.
++    // This limit also keeps subrow + DotRowFeed within the int range.
++    if (DotRowFeed > INT_MAX / (modrow + 1))
++    {
++      fputs("ERROR: ESC/P row feed overflows softweave schedule\n", stderr);
++      exit(1);
+     }
+ 
+     memset(DotBands, 0, sizeof(DotBands));

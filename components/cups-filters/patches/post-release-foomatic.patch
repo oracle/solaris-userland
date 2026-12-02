@@ -1,0 +1,1088 @@
+Backport the post-2.0.1 foomatic-rip bounds, lifetime, parser and allocation fixes.
+Keep the original 2.0.1 locations of rip_die and modern_shell.
+Process the final filter search directory before ending the bounds-safe iterator.
+
+Source: https://github.com/OpenPrinting/cups-filters/commit/c5ea5f5cf3198ca4f63889f818fac966700604ee
+Source: https://github.com/OpenPrinting/cups-filters/commit/057b50433074771cce4950caaf5a9db68d0f04be
+Source: https://github.com/OpenPrinting/cups-filters/commit/830f6b2db5c30739df5d70cb32ab828ee8b2172d
+Source: https://github.com/OpenPrinting/cups-filters/commit/adc990a4ea6b7b92370ccc10a23cae039eeeadea
+Source: https://github.com/OpenPrinting/cups-filters/commit/8b34aebc9cc2a23fea5651ccd3d4f351d4b9ae4a
+Source: https://github.com/OpenPrinting/cups-filters/commit/f61e86fd9c3c3a0464309d246b990cbdcd184c8d
+Source: https://github.com/OpenPrinting/cups-filters/commit/d8e26cc25e8f3c581ac6ed6056f8b2ef9200a474
+Source: https://github.com/OpenPrinting/cups-filters/commit/b0377e7a6ff8889ea5696a25407bd82c7dca718f
+Source: https://github.com/OpenPrinting/cups-filters/commit/11d1a190530f85a361a1b3835f57d635256dff1a
+Source: https://github.com/OpenPrinting/cups-filters/commit/419cee4576707af3c5d5c083ca5edd9656285ffc
+Source: https://github.com/OpenPrinting/cups-filters/commit/a2986f40408f49edd1a9d29173e0b402ecb946de
+Source: https://github.com/OpenPrinting/cups-filters/commit/634dd1dc8b0c156050f2229cdf2380cd1250e326
+Source: https://github.com/OpenPrinting/cups-filters/commit/75a7f05d4ac7d426948f55ef6fb2f6553f398f62
+Source: https://github.com/OpenPrinting/cups-filters/commit/c13d4afb241965a28c11795bcdeb7952854a0000
+Source: https://github.com/OpenPrinting/cups-filters/commit/e059c89c31b69f80f522736b209bbfb3ba3a30cf
+Source: https://github.com/OpenPrinting/cups-filters/commit/314f310e210438a9bcc68dd1f7c4cb3f7ae0c9c3
+Source: https://github.com/OpenPrinting/cups-filters/commit/9e034ec76743c735bfa5f275e14c69fd17af9e86
+Source: https://github.com/OpenPrinting/cups-filters/commit/d6daccfd80d995972a394e6d29f6f1ff1e7d3cad
+Source: https://github.com/OpenPrinting/cups-filters/commit/73306a62216d91510fdf94999d6418cd54250283
+Source: https://github.com/OpenPrinting/cups-filters/commit/a65f229a6604953d27338c0077824c95e9ba5902
+Source: https://github.com/OpenPrinting/cups-filters/commit/3817ea005edec7eb4cf2f3a34cc1ffa72377368e
+Source: https://github.com/OpenPrinting/cups-filters/commit/0255254c543a0d72db99953aa7636361da5a40cd
+Source: https://github.com/OpenPrinting/cups-filters/commit/43c1cb5c3c96e2a40f9775b8431b018afb8275a7
+Source: https://github.com/OpenPrinting/cups-filters/commit/735aa728b80d413ab03e9e7145c9a428709f053f
+Source: https://github.com/OpenPrinting/cups-filters/commit/86edc10fc876e9bb30a6f1f4b3d49aadb1b09fbf
+Source: https://github.com/OpenPrinting/cups-filters/commit/c7914a4945873218b1a791537a5b87f66980f637
+Source: https://github.com/OpenPrinting/cups-filters/commit/283e1d866da676317f1194559f83c7abdb5a9688
+Source: https://github.com/OpenPrinting/cups-filters/commit/5049f6e2e03107981f817f21e6ee15ab75ca3e7d
+Source: https://github.com/OpenPrinting/cups-filters/commit/87bf929d89ba86587cf866d740f49c32e318c882
+Source: https://github.com/OpenPrinting/cups-filters/commit/de5b4ccc7ff629655257bd0ed55fae649e94907f
+Source: https://github.com/OpenPrinting/cups-filters/commit/5c87204da833328951512f61f3ea09bc6f03d74b
+Source: https://github.com/OpenPrinting/cups-filters/commit/4066488b515ac993b23fa9dbd8ffe58e86cc9909
+Source: https://github.com/OpenPrinting/cups-filters/commit/dfced1e84a1c7961ff61130cc8b31bc78b2f1f77
+Source: https://github.com/OpenPrinting/cups-filters/commit/eb11265a388bd5ad51945abd0ff802e39877ec1e
+Source: https://github.com/OpenPrinting/cups-filters/commit/839ce53d8993fc930b62484370d5cb0f9d5d52cd
+Source: https://github.com/OpenPrinting/cups-filters/commit/6279f8f1fa0e93a4b65e0220c29442b9fb9ca068
+Source: https://github.com/OpenPrinting/cups-filters/commit/546f0dfbf926188f0372ab625e653eb40c685d83
+Source: https://github.com/OpenPrinting/cups-filters/commit/f3546a84cc532a5e4d536fa108c6ed4522e0e723
+Source: https://github.com/OpenPrinting/cups-filters/commit/02e76d7825f0f2f8747c91487f0679ca4e740058
+Source: https://github.com/OpenPrinting/cups-filters/commit/e39e3953e8293dcc72e13ed94ab55b030808aefc
+Source: https://github.com/OpenPrinting/cups-filters/commit/1e94b04f31c716d19a9324e1f848a2bc6e6604d7
+
+--- a/filter/foomatic-rip/foomaticrip.c
++++ b/filter/foomatic-rip/foomaticrip.c
+@@ -35,6 +35,8 @@
+ #include <cupsfilters/filter.h>
+ 
+ 
++char *modern_shell;
++
+ // Logging
+ FILE* logh = NULL;
+ 
+@@ -88,7 +90,7 @@
+ {
+   va_list ap;
+ 
+-  _log("Process is dying with \"");
++  _log("ERROR: Process is dying with \"");
+   va_start(ap, msg);
+   _logv(msg, ap);
+   va_end(ap);
+@@ -96,6 +98,7 @@
+ 
+   _log("Cleaning up...\n");
+   kill_all_processes();
++  free(modern_shell);
+ 
+   exit(status);
+ }
+@@ -186,13 +189,15 @@
+                                 "/opt/cups/filter:"
+                                 "/usr/lib/cups/filter";
+ 
+-char modern_shell[] = SHELL;
+ 
+ 
+ void
+ config_set_option(const char *key,
+ 		  const char *value)
+ {
++  if (!value)
++    return;
++
+   if (strcmp(key, "debug") == 0)
+     debug = atoi(value);
+ 
+@@ -206,7 +211,19 @@
+   else if (strcmp(key, "cupsfilterpath") == 0)
+     strlcpy(cupsfilterpath, value, PATH_MAX);
+   else if (strcmp(key, "preferred_shell") == 0)
+-    strlcpy(modern_shell, value, 32);
++  {
++    if (strlen(modern_shell) < strlen(value))
++    {
++      char *tmp = NULL;
++
++      if ((tmp = (char*)realloc(modern_shell, strlen(value) + 1)) == NULL)
++        rip_die(1, "ERROR: modern_shell: not enough memory to realloc");
++
++      modern_shell = tmp;
++    }
++
++    snprintf(modern_shell, strlen(value) + 1, "%s", value);
++  }
+   else if (strcmp(key, "gspath") == 0)
+     strlcpy(gspath, value, PATH_MAX);
+   else if (strcmp(key, "echo") == 0)
+@@ -289,6 +306,8 @@
+     p = strchr(*key, quotechar);
+     if (!p)
+       return (NULL);
++    *p = '\0';
++    p++;
+   }
+   else
+   {
+@@ -533,8 +552,9 @@
+     {
+       // Various non-standard printer-specific options
+       if (!option_set_value(opt, optset, value)) {
+-	_log("  invalid choice \"%s\", using \"%s\" instead\n", 
+-	     value, option_get_value(opt, optset));
++	const char *curval = option_get_value(opt, optset);
++	_log("  invalid choice \"%s\", using \"%s\" instead\n",
++	     value, curval ? curval : "(none)");
+       }
+     }
+     // Standard bool args:
+@@ -857,6 +877,7 @@
+   data->logdata = NULL;
+   data->logfunc = cfCUPSLogFunc;
+   arglist = list_create_from_array(argc -1, (void**)&argv[1]);
++  modern_shell = NULL;
+ 
+   if (argc == 2 && (arglist_find(arglist, "--version") ||
+ 		    arglist_find(arglist, "--help") ||
+@@ -868,6 +889,15 @@
+     list_free(arglist);
+     return (0);
+   }
++
++  if ((modern_shell = (char*)calloc(strlen(SHELL) + 1, sizeof(char*))) == NULL)
++  {
++    printf("ERROR: modern_shell - not enough memory.\n");
++    list_free(arglist);
++    return (1);
++  }
++
++  snprintf(modern_shell, strlen(SHELL) + 1, "%s", SHELL);
+ 
+   filelist = create_dstr();
+   job = create_job();
+@@ -937,9 +967,14 @@
+     if (spooler != SPOOLER_CUPS)
+     {
+       _log("called with arguments: ");
+-      for (i = 1; i < argc -1; i++)
+-	_log("\'%s\', ", argv[i]);
+-      _log("\'%s\'\n", argv[i]);
++      if (argc > 1)
++      {
++	for (i = 1; i < argc -1; i++)
++	  _log("\'%s\', ", argv[i]);
++	_log("\'%s\'\n", argv[i]);
++      }
++      else
++	_log("(none)\n");
+     }
+   }
+ 
+@@ -1081,9 +1116,14 @@
+     if (spooler != SPOOLER_CUPS)
+     {
+       _log("called with arguments: ");
+-      for (i = 1; i < argc -1; i++)
+-	_log("\'%s\', ", argv[i]);
+-      _log("\'%s\'\n", argv[i]);
++      if (argc > 1)
++      {
++	for (i = 1; i < argc -1; i++)
++	  _log("\'%s\', ", argv[i]);
++	_log("\'%s\'\n", argv[i]);
++      }
++      else
++	_log("(none)\n");
+     }
+   }
+ 
+@@ -1110,8 +1150,9 @@
+     // The %Y is a placeholder for the option settings
+     havefilter = 0;
+     path = cupsfilterpath;
+-    while ((path = strncpy_tochar(tmp, path, 1024, ":")))
+-    {
++    while (path && *path)
++    {
++      path = strncpy_tochar(tmp, path, 1024, ":");
+       strlcat(tmp, "/", 1024);
+       strlcat(tmp, cupsfilter, 1024);
+       if (access(tmp, X_OK) == 0) {
+@@ -1140,8 +1181,9 @@
+       // directly
+       havegstoraster = 0;
+       path = cupsfilterpath;
+-      while ((path = strncpy_tochar(tmp, path, 1024, ":")))
++      while (path && *path)
+       {
++        path = strncpy_tochar(tmp, path, 1024, ":");
+ 	strlcat(tmp, "/gstoraster", 1024);
+ 	if (access(tmp, X_OK) == 0)
+ 	{
+@@ -1300,6 +1342,7 @@
+ 
+   argv_free(jclprepend);
+   free_dstr(jclappend);
++  free(modern_shell);
+ 
+   list_free(arglist);
+ 
+--- a/filter/foomatic-rip/foomaticrip.h
++++ b/filter/foomatic-rip/foomaticrip.h
+@@ -97,7 +97,7 @@
+ 
+ void _log(const char* msg, ...);
+ int redirect_log_to_stderr();
+-void rip_die(int status, const char *msg, ...);
++_Noreturn void rip_die(int status, const char *msg, ...);
+ 
+ const char *get_modern_shell();
+ FILE *open_postpipe();
+--- a/filter/foomatic-rip/options.c
++++ b/filter/foomatic-rip/options.c
+@@ -361,9 +361,14 @@
+ 
+   for (opt = optionlist; opt; opt = opt->next)
+   {
++    // Check the "no" prefix before indexing &name[2]: prefixcasecmp()
++    // stops at name's own NUL (it's strncasecmp(), which never reads
++    // past either argument's terminator), but &name[2] itself would
++    // already point past the end of a name shorter than 2 characters,
++    // and strcasecmp() on it would read out of bounds.
+     if ((!strcasecmp(opt->name, name)) ||
+-	((!strcasecmp(opt->name, &name[2])) &&
+-	 (!prefixcasecmp(name, "no"))))
++	(!prefixcasecmp(name, "no") &&
++	 !strcasecmp(opt->name, &name[2])))
+       return (opt);
+   }
+   return (NULL);
+@@ -387,7 +392,7 @@
+     strlcpy(opt->name, name, 128);
+ 
+   // set varname
+-  strcpy(opt->varname, opt->name);
++  strlcpy(opt->varname, opt->name, sizeof(opt->varname));
+   strrepl(opt->varname, "-/.", '_');
+ 
+   // Default execution style is 'G' (PostScript) since all arguments for
+@@ -592,7 +597,12 @@
+ 	       str, opt->name, param->name, imax);
+ 	  return (NULL);
+ 	}
+-	result = malloc(32);
++	if ((result = malloc(32)) == NULL)
++	{
++	  _log("Unable to allocate memory for parameter \"%s\" of option \"%s\"\n",
++	       param->name, opt->name);
++	  return (NULL);
++	}
+ 	snprintf(result, 32, "%d", i);
+ 	return (result);
+ 
+@@ -605,17 +615,22 @@
+ 	fmax = !isempty(param->max) ? atof(param->max) : 1000000.0;
+ 	if (f < fmin)
+ 	{
+-	  _log("Value \"%s\" for option \"%s\", parameter \"%s\" is smaller than the minimum value \"%d\"\n",
++	  _log("Value \"%s\" for option \"%s\", parameter \"%s\" is smaller than the minimum value \"%g\"\n",
+ 	       str, opt->name, param->name, fmin);
+ 	  return (NULL);
+ 	}
+ 	else if (f > fmax)
+ 	{
+-	  _log("Value \"%s\" for option \"%s\", parameter \"%s\" is larger than the maximum value \"%d\"\n",
++	  _log("Value \"%s\" for option \"%s\", parameter \"%s\" is larger than the maximum value \"%g\"\n",
+ 	       str, opt->name, param->name, fmax);
+ 	  return (NULL);
+ 	}
+-	result = malloc(32);
++	if ((result = malloc(32)) == NULL)
++	{
++	  _log("Unable to allocate memory for parameter \"%s\" of option \"%s\"\n",
++	       param->name, opt->name);
++	  return (NULL);
++	}
+ 	snprintf(result, 32, "%f", f);
+ 	return (result);
+ 
+@@ -727,7 +742,7 @@
+ 	else if (!strcasecmp(param->name, "height"))
+ 	  paramvalues[i] = get_valid_param_string_int(opt, param, (int)height);
+ 	else
+-	  paramvalues[i] = !isempty(param->min) ? param->min : "-999999";
++	  paramvalues[i] = strdup(!isempty(param->min) ? param->min : "-999999");
+ 	if (!paramvalues[i])
+ 	{
+ 	  free_paramvalues(opt, paramvalues);
+@@ -1199,12 +1214,17 @@
+ {
+   value_t *val = option_assure_value(opt, optionset);
+   char *newvalue;
+-  choice_t *choice;
++  choice_t *choice, *compchoice = NULL;
+   option_t *fromopt;
+ 
+   newvalue = get_valid_value_string(opt, value);
+   if (!newvalue)
+     return (0);
++
++  // "value" can be val->value itself (read_ppd_file() validates the
++  // defaults this way), so look up the composite choice before freeing it
++  if (option_is_composite(opt))
++    compchoice = option_find_choice(opt, value);
+ 
+   free(val->value);
+   val->value = NULL;
+@@ -1221,13 +1241,9 @@
+   else
+     val->value = newvalue;
+ 
+-  if (option_is_composite(opt))
+-  {
+-    // set dependent values
+-    choice = option_find_choice(opt, value);
+-    if (choice && !isempty(choice->command))
+-      composite_set_values(opt, optionset, choice->command);
+-  }
++  // set dependent values
++  if (compchoice && !isempty(compchoice->command))
++    composite_set_values(opt, optionset, compchoice->command);
+   return (1);
+ }
+ 
+@@ -1591,7 +1607,11 @@
+ {
+   char rxstr[256], tmp[128];
+ 
+-  param->allowedchars = malloc(sizeof(regex_t));
++  if ((param->allowedchars = malloc(sizeof(regex_t))) == NULL)
++  {
++    _log("Unable to allocate memory for allowed-characters regexp\n");
++    return (0);
++  }
+   unhtmlify(tmp, 128, value);
+   snprintf(rxstr, 256, "^[%s]*$", tmp);
+   if (regcomp(param->allowedchars, rxstr, 0) != 0)
+@@ -1610,7 +1630,11 @@
+ {
+   char tmp[128];
+ 
+-  param->allowedregexp = malloc(sizeof(regex_t));
++  if ((param->allowedregexp = malloc(sizeof(regex_t))) == NULL)
++  {
++    _log("Unable to allocate memory for allowed-regexp\n");
++    return (0);
++  }
+   unhtmlify(tmp, 128, value);
+   if (regcomp(param->allowedregexp, tmp, 0) != 0)
+   {
+@@ -1742,6 +1766,7 @@
+ optionset(const char *name)
+ {
+   int i;
++  char **tmp;
+ 
+   for (i = 0; i < optionset_count; i ++)
+   {
+@@ -1752,7 +1777,10 @@
+   if (optionset_count == optionset_alloc)
+   {
+     optionset_alloc *= 2;
+-    optionsets = realloc(optionsets, optionset_alloc * sizeof(char *));
++    tmp = realloc(optionsets, optionset_alloc * sizeof(char *));
++    if (!tmp)
++      rip_die(EXIT_PRNERR, "Memory allocation failed for optionsets");
++    optionsets = tmp;
+     for (i = optionset_count; i < optionset_alloc; i++)
+       optionsets[i] = NULL;
+   }
+@@ -1875,10 +1903,8 @@
+   dstrassure(value, 256);
+ 
+   qualifier_data = list_create();
+-  while (!feof(fh))
+-  {
+-    tmp = fgets(line, 256, fh);
+-
++  while ((tmp = fgets(line, 256, fh)) != NULL)
++  {
+     if (line[0] != '*' || startswith(line, "*%"))
+       continue;
+ 
+@@ -1912,7 +1938,10 @@
+       else
+ 	break;
+ 
+-      tmp = fgets(line, 256, fh);
++      // Stop at the end of the file, otherwise an unclosed quote or a
++      // trailing "&&" appends the last line again forever
++      if ((tmp = fgets(line, 256, fh)) == NULL)
++	break;
+       dstrcat(value, line);
+       dstrremovenewline(value);
+     }
+@@ -1999,6 +2028,16 @@
+     else if (!strcmp(key, "OpenUI") || !strcmp(key, "JCLOpenUI"))
+     {
+       // "*[JCL]OpenUI *<option>[/<translation>]: <type>"
++      // name is reset to "" before the line is parsed and only overwritten
++      // if the %[...] conversion for it in the sscanf() above actually
++      // matched something; a malformed line with no "*<option>" between
++      // the keyword and the colon leaves it empty, and &name[1] would
++      // then point past its own NUL terminator.
++      if (isempty(name))
++      {
++	_log("PPD: OpenUI/JCLOpenUI line with no option name, skipping\n");
++	continue;
++      }
+       current_opt = assure_option(&name[1]);
+       if (!isempty(text))
+ 	strlcpy(current_opt->text, text, 128);
+@@ -2012,9 +2051,14 @@
+     else if (!strcmp(key, "CloseUI") || !strcmp(key, "JCLCloseUI"))
+     {
+       // *[JCL]CloseUI: *<option>
+-      if (!current_opt || !option_has_name(current_opt, value->data +1))
++      // value->data is reset to "" for each line and stays that way if the
++      // line has nothing after the ':' (already logged above as "Missing
++      // value", but parsing continues); value->data +1 on an empty string
++      // would point past its own NUL terminator.
++      const char *closeui_name = isempty(value->data) ? "" : value->data + 1;
++      if (!current_opt || !option_has_name(current_opt, closeui_name))
+ 	_log("CloseUI found without corresponding OpenUI (%s).\n",
+-	     value->data +1);
++	     closeui_name);
+       current_opt = NULL;
+     }
+     else if (!strcmp(key, "FoomaticRIPOption"))
+@@ -2330,10 +2374,19 @@
+ 	      if (optset != optionset("currentpage"))
+ 		dstrcatf(setupprepend, "%s%s%s", open->data, cmdvar->data,
+ 			 close->data);
+-	      else if (strcmp(option_get_value(opt, optionset("header")),
+-			      userval) != 0)
+-		dstrcatf(pagesetupprepend, "%s%s%s", open->data, cmdvar->data,
+-			 close->data);
++	      else
++	      {
++		const char *headerval = option_get_value(opt, optionset("header"));
++		// headerval is NULL when this option has never had a value
++		// set for the "header" optionset (e.g. no default in the
++		// PPD); userval is always non-NULL here, since
++		// option_get_command() above already returned an empty
++		// cmdvar for a NULL userval. strcmp() doesn't tolerate a
++		// NULL argument, so treat "never set" as "different".
++		if (!headerval || strcmp(headerval, userval) != 0)
++		  dstrcatf(pagesetupprepend, "%s%s%s", open->data,
++			   cmdvar->data, close->data);
++	      }
+ 	      break;
+ 
+ 	  case SECTION_DOCUMENTSETUP:
+@@ -2392,8 +2445,9 @@
+     {
+       if (isempty(userval))
+ 	continue;
+-      s = malloc(strlen(opt->name) + strlen(userval) + 20);
+-      sprintf(s, "%s=%s %%Y", opt->name, userval);
++      size_t s_size = strlen(opt->name) + strlen(userval) + 20;
++      s = malloc(s_size);
++      snprintf(s, s_size, "%s=%s %%Y", opt->name, userval);
+       dstrreplace(cmdline, "%Y", s, 0);
+       free(s);
+     }
+--- a/filter/foomatic-rip/pdf.c
++++ b/filter/foomatic-rip/pdf.c
+@@ -32,9 +32,9 @@
+ pdf_count_pages(const char *filename)
+ {
+   char gscommand[CMDLINE_MAX];
+-  char output[63] = "";
++  char output[64] = "";
+   int pagecount;
+-  size_t bytes;
++  size_t bytes, total_read;
+   char *p;
+ 
+   snprintf(gscommand, CMDLINE_MAX, "%s -dNODISPLAY -dNOSAFER -dNOPAUSE -q -c "
+@@ -47,10 +47,15 @@
+     rip_die(EXIT_STARVED,
+ 	    "Failed to execute ghostscript to determine number of input pages!\n");
+ 
+-  bytes = fread_or_die(output, 1, sizeof(output), pd);
++  // Leave room for a terminator: if ghostscript's output filled the whole
++  // buffer, sscanf()/memchr() below must not run past the end looking for
++  // one that was never there.
++  total_read = fread_or_die(output, 1, sizeof(output) - 1, pd);
++  output[total_read] = '\0';
+   pclose(pd);
+ 
+   p = output;
++  bytes = total_read;
+   pagecount = -1;
+   while (bytes > 0)
+   {
+@@ -60,7 +65,7 @@
+     if (p == NULL)
+       break;
+     p ++;
+-    bytes = sizeof(output) - (p - output);
++    bytes = total_read - (p - output);
+   }
+ 
+   return (pagecount);
+@@ -198,7 +203,9 @@
+   // first/last page on the command line
+ 
+   // Some command lines want to read from stdin
+-  for (p = &cmd->data[end_gs_cmd -1]; isspace(*p); p--);
++  for (p = &cmd->data[end_gs_cmd - 1];
++       p > &cmd->data[start_gs_cmd] && isspace(*p);
++       p--);
+   if (*p == '-')
+     *p = ' ';
+ 
+--- a/filter/foomatic-rip/postscript.c
++++ b/filter/foomatic-rip/postscript.c
+@@ -226,7 +226,6 @@
+     // not
+     //
+ 
+-    char buf[4096];
+     char gscommand[65536];
+     line = create_dstr();
+     data_read = create_dstr();
+@@ -304,7 +303,8 @@
+ 
+       // Redefine stream for what we have read now
+       if (data_read->len < len)
+-	dstrncat(data_read, buf + data_read->len, len - data_read->len);
++	dstrncat(data_read, alreadyread + data_read->len,
++		 len - data_read->len);
+ 
+       stream.pos = 0;
+       stream.file = file;
+@@ -839,11 +839,11 @@
+ 	      dstrcpy(tmp, line->data);
+ 	      p = strtok(tmp->data, " \t"); // %%BeginFeature:
+ 	      p = strtok(NULL, " \t="); // Option
+-	      if (*p == '*') p++;
+-	      strlcpy(optionname, p, 128);
++	      if (p && *p == '*') p++;
++	      strlcpy(optionname, p ? p : "", 128);
+ 	      p = strtok(NULL, " \t\r\n"); // value
+ 	      fromcomposite = 0;
+-	      strlcpy(value, p, 128);
++	      strlcpy(value, p ? p : "", 128);
+ 	    }
+ 	    else
+ 	    { // LT_FOOMATIC_RIP_OPTION_SETTING
+@@ -851,16 +851,16 @@
+ 	      p = strstr(tmp->data, "FoomaticRIPOptionSetting:");
+ 	      p = strtok(p, " \t");  // FoomaticRIPOptionSetting
+ 	      p = strtok(NULL, " \t="); // Option
+-	      strlcpy(optionname, p, 128);
++	      strlcpy(optionname, p ? p : "", 128);
+ 	      p = strtok(NULL, " \t\r\n"); // value
+-	      if (*p == '@')
++	      if (p && *p == '@')
+ 	      { // fromcomposite
+ 		p++;
+ 		fromcomposite = 1;
+ 	      }
+ 	      else
+ 		fromcomposite = 0;
+-	      strlcpy(value, p, 128);
++	      strlcpy(value, p ? p : "", 128);
+ 	    }
+ 
+ 	    // Mark that we are in a "Feature" section
+--- a/filter/foomatic-rip/renderer.c
++++ b/filter/foomatic-rip/renderer.c
+@@ -140,17 +140,26 @@
+ 	  size_t *readbytes)
+ {
+   char *line;
++  char *tmp;
+   size_t alloc = 64, len = 0;
+   int c;
+ 
+   line = malloc(alloc);
++  if (!line)
++    return (NULL);
+ 
+   while ((c = fgetc(stream)) != EOF)
+   {
+-    if (len >= alloc -1)
++    if (len >= alloc - 1)
+     {
+       alloc *= 2;
+-      line = realloc(line, alloc);
++      tmp = realloc(line, alloc);
++      if (!tmp)
++      {
++        free(line);
++        return (NULL);
++      }
++      line = tmp;
+     }
+     line[len] = (char)c;
+     len++;
+@@ -181,7 +190,6 @@
+ // Read all lines containing 'jclstr' from 'stream' (actually, one more) and
+ // return them in a zero terminated array.
+ //
+-
+ static char **
+ read_jcl_lines(FILE *stream,
+ 	       const char *jclstr,
+@@ -189,31 +197,64 @@
+ {
+   char *line;
+   char **result;
++  char **tmp;
+   size_t alloc = 8, cnt = 0;
+ 
+   result = malloc(alloc * sizeof(char *));
++  if (!result)
++    return (NULL);
+ 
+   // read from the renderer output until the first non-JCL line appears
+   while ((line = read_line(stream, readbinarybytes)))
+   {
+-    if (cnt >= alloc -1)
++    if (cnt >= alloc - 1)
+     {
+       alloc *= 2;
+-      result = realloc(result, alloc * sizeof(char *));
++      tmp = realloc(result, alloc * sizeof(char *));
++      if (!tmp)
++      {
++        // Free all previously allocated lines before freeing result array
++        for (size_t i = 0; i < cnt; i++)
++          free(result[i]);
++        free(result);
++        return (NULL);
++      }
++      result = tmp;
+     }
+     result[cnt] = line;
+     if (!strstr(line, jclstr))
+       break;
+-    // Remove newline from the end of a line containing JCL
+-    result[cnt][*readbinarybytes - 1] = '\0';
++    // Remove newline from the end of a line containing JCL. A zero-length
++    // line (e.g. EOF with an empty jclstr, which vacuously matches via
++    // strstr) has nothing to remove; *readbinarybytes - 1 would underflow
++    // the unsigned size_t and write out of bounds.
++    if (*readbinarybytes > 0)
++      result[cnt][*readbinarybytes - 1] = '\0';
+     cnt++;
+   }
+ 
+   cnt++;
++  // The loop above only grows "result" before storing a line, keyed on
++  // "cnt" at that point -- it never accounts for the trailing NULL
++  // terminator stored here, one slot further on. If the stream ended (or
++  // the non-JCL line that stopped the loop was stored) exactly when cnt
++  // had grown to alloc - 1, result has no room left for result[cnt].
++  if (cnt >= alloc)
++  {
++    tmp = realloc(result, (cnt + 1) * sizeof(char *));
++    if (!tmp)
++    {
++      for (size_t i = 0; i < cnt; i++)
++        free(result[i]);
++      free(result);
++      return (NULL);
++    }
++    result = tmp;
++    alloc = cnt + 1;
++  }
+   result[cnt] = NULL;
+   return (result);
+ }
+-
+ 
+ static int
+ jcl_keywords_equal(const char *jclline1,
+@@ -227,18 +268,27 @@
+     return (0);
+   if (!(p1 = strchr(skip_whitespace(j1), '=')))
+     p1 = j1 + strlen(j1);
+-  p1--;
+-  while (p1 > j1 && isspace(*p1))
++  // p1 can equal j1 itself when jclstr's own first character is '=';
++  // decrementing further would form a pointer before j1, which is
++  // undefined behavior even though it's never dereferenced.
++  if (p1 > j1)
++  {
+     p1--;
++    while (p1 > j1 && isspace(*p1))
++      p1--;
++  }
+ 
+   j2 = strstr(jclline2, jclstr);
+   if (!j2)
+     return (0);
+   if (!(p2 = strchr(skip_whitespace(j2), '=')))
+     p2 = j2 + strlen(j2);
+-  p2--;
+-  while (p2 > j2 && isspace(*p2))
++  if (p2 > j2)
++  {
+     p2--;
++    while (p2 > j2 && isspace(*p2))
++      p2--;
++  }
+ 
+   if (p1 - j1 != p2 - j2)
+     return (0);
+@@ -296,7 +346,7 @@
+ 			 const char *jclstr)
+ {
+   char *p = strstr(original_opts[0], jclstr);
+-  char header[128];
++  char *header = NULL;
+   char **optsp1 = NULL, **optsp2 = NULL;
+ 
+   // No JCL options in original_opts, just prepend opts
+@@ -329,9 +379,17 @@
+   }
+ 
+   // Write jcl header
+-  strncpy(header, original_opts[0], p - original_opts[0]);
++  // The prefix before the JCL marker comes from the input document and can
++  // be arbitrarily long, so size the buffer to fit it instead of copying
++  // into a fixed-size one (was a stack buffer overflow for a long prefix).
++  header = malloc(p - original_opts[0] + 1);
++  if (!header)
++    rip_die(1, "ERROR: out of memory (malloc failed)");
++  memcpy(header, original_opts[0], p - original_opts[0]);
+   header[p - original_opts[0]] = '\0';
+   fprintf(stream, "%s", header);
++  free(header);
++  header = NULL;
+ 
+   // Insert the JCL commands from the PPD file right before the first
+   // "@PJL SET ..." line from the, if there are no "@PJL SET ..." lines,
+@@ -349,7 +407,10 @@
+     }
+     if (optsp1 != original_opts) p = *optsp1;
+     if (!p)
+-      _log("write_merged_jcl_options() dereferences NULL pointer p\n");
++    {
++      _log("write_merged_jcl_options(): p is NULL, skipping this JCL line\n");
++      continue;
++    }
+     if (jcl_options_find_keyword(opts, p, jclstr))
+       fprintf(stream, "%s\n", jcl_options_find_keyword(opts, p, jclstr));
+     else
+@@ -396,13 +457,19 @@
+   // header with the one from the driver
+   if (argv_count(jclprepend) > 0)
+   {
+-    if (!isspace(jclprepend[0][0]))
++    // jclprepend[0][0] == '\0' (an empty first JCL line) is not whitespace
++    // either, so it would otherwise slip through this guard and produce an
++    // empty jclstr below, which strstr() then matches against any line,
++    // including an empty one at EOF.
++    if (jclprepend[0][0] != '\0' && !isspace((unsigned char)jclprepend[0][0]))
+     {
+       char *jclstr, **jclheader;
+       size_t pos;
+ 
+       pos = strcspn(jclprepend[0], " \t\n\r");
+       jclstr = malloc(pos +1);
++      if (!jclstr)
++        rip_die(1, "ERROR: out of memory (malloc failed)");
+       strncpy(jclstr, jclprepend[0], pos);
+       jclstr[pos] = '\0';
+ 
+--- a/filter/foomatic-rip/spooler.c
++++ b/filter/foomatic-rip/spooler.c
+@@ -225,8 +225,16 @@
+   char tmp [1024];
+   listitem_t *i;
+   char user_default_path [PATH_MAX];
+-
+-  strlcpy(user_default_path, getenv("HOME"), 256);
++  
++  char *home = getenv("HOME");
++  if (home)
++    strlcpy(user_default_path, home, 256);
++  else
++  {
++    _log("HOME environment variable not set; using current directory for Foomatic user defaults.\n");
++    strlcpy(user_default_path, ".", 256);
++  }
++  
+   strlcat(user_default_path, "/.foomatic/", 256);
+ 
+   // Which files do we want to print?
+--- a/filter/foomatic-rip/util.c
++++ b/filter/foomatic-rip/util.c
+@@ -366,6 +366,14 @@
+     psrc++;
+   }
+   *pdest = '\0';
++  // The loop can end two ways: on a stopchar (psrc + 1 is the next field,
++  // still inside the string) or on the string's own NUL (psrc + 1 is one
++  // byte past the whole allocation). A caller that loops on this return
++  // value until it sees NULL -- as every caller here does -- would keep
++  // calling isempty()/this function on that out-of-bounds pointer for any
++  // input with no trailing stopchar, which is the common case.
++  if (*psrc == '\0')
++    return (NULL);
+   return (psrc + 1);
+ }
+ 
+@@ -390,6 +398,9 @@
+ 	     size_t count,
+ 	     FILE* stream)
+ {
++  if (!stream)
++    rip_die(EXIT_PRNERR, "fread_or_die called with NULL stream");
++
+   size_t res = fread(ptr, size, count, stream);
+   if (ferror(stream))
+     rip_die(EXIT_PRNERR, "Encountered error %s during fread", strerror(errno));
+@@ -649,19 +660,24 @@
+     if (*psrc == '<')
+     {
+       psrc++;
+-      do
++      while (*psrc && *psrc != '>' && pdest - dest < size - 1)
+       {
+ 	cstr[0] = *psrc++;
++	if (!*psrc)
++	{
++	  _log("Error replacing hex notation in %s!\n", src);
++	  break;
++	}
+ 	cstr[1] = *psrc++;
+ 	if (!isxdigit(cstr[0]) || !isxdigit(cstr[1]))
+ 	{
+-	  printf("Error replacing hex notation in %s!\n", src);
++	  _log("Error replacing hex notation in %s!\n", src);
+ 	  break;
+ 	}
+ 	*pdest++ = (char)strtol(cstr, NULL, 16);
+       }
+-      while (*psrc != '>');
+-      psrc++;
++      if (*psrc == '>')
++	psrc++;
+     }
+     else
+       *pdest++ = *psrc++;
+@@ -719,9 +735,13 @@
+ create_dstr()
+ {
+   dstr_t *ds = malloc(sizeof(dstr_t));
++  if (!ds)
++    rip_die(1, "ERROR: out of memory (malloc failed)");
+   ds->len = 0;
+   ds->alloc = 32;
+   ds->data = malloc(ds->alloc);
++  if (!ds->data)
++    rip_die(1, "ERROR: out of memory (malloc failed)");
+   ds->data[0] = '\0';
+   return (ds);
+ }
+@@ -743,6 +763,20 @@
+ }
+ 
+ 
++// Grows ds->data to ds->alloc bytes, or terminates the process: every
++// dstr_t grower below doubles ds->alloc and resizes unconditionally, with
++// no caller in a position to recover from a failed allocation partway
++// through building a string.
++static void
++dstr_grow_(dstr_t *ds)
++{
++  char *tmp = realloc(ds->data, ds->alloc);
++  if (!tmp)
++    rip_die(1, "ERROR: out of memory (realloc failed)");
++  ds->data = tmp;
++}
++
++
+ void
+ dstrassure(dstr_t *ds,
+ 	   size_t alloc)
+@@ -750,7 +784,7 @@
+   if (ds->alloc < alloc)
+   {
+     ds->alloc = alloc;
+-    ds->data = realloc(ds->data, ds->alloc);
++    dstr_grow_(ds);
+   }
+ }
+ 
+@@ -777,10 +811,10 @@
+       ds->alloc *= 2;
+     }
+     while (srclen >= ds->alloc);
+-    ds->data = realloc(ds->data, ds->alloc);
+-  }
+-
+-  strcpy(ds->data, src);
++    dstr_grow_(ds);
++  }
++
++  memcpy(ds->data, src, srclen + 1);
+   ds->len = srclen;
+ }
+ 
+@@ -797,7 +831,7 @@
+       ds->alloc *= 2;
+     }
+     while (n >= ds->alloc);
+-    ds->data = realloc(ds->data, ds->alloc);
++    dstr_grow_(ds);
+   }
+ 
+   strncpy(ds->data, src, n);
+@@ -820,10 +854,10 @@
+       ds->alloc *= 2;
+     }
+     while (needed >= ds->alloc);
+-    ds->data = realloc(ds->data, ds->alloc);
+-  }
+-
+-  strncpy(&ds->data[ds->len], src, n);
++    dstr_grow_(ds);
++  }
++
++  memcpy(&ds->data[ds->len], src, n);
+   ds->len = needed;
+   ds->data[ds->len] = '\0';
+ }
+@@ -848,7 +882,7 @@
+       ds->alloc *= 2;
+     }
+     while (srclen >= ds->alloc);
+-    ds->data = realloc(ds->data, ds->alloc);
++    dstr_grow_(ds);
+ 
+     va_start(ap, src);
+     vsnprintf(ds->data, ds->alloc, src, ap);
+@@ -866,7 +900,7 @@
+   if (ds->len +1 >= ds->alloc)
+   {
+     ds->alloc *= 2;
+-    ds->data = realloc(ds->data, ds->alloc);
++    dstr_grow_(ds);
+   }
+   ds->data[ds->len++] = c;
+   ds->data[ds->len] = '\0';
+@@ -887,7 +921,7 @@
+       ds->alloc *= 2;
+     }
+     while (newlen >= ds->alloc);
+-    ds->data = realloc(ds->data, ds->alloc);
++    dstr_grow_(ds);
+   }
+ 
+   memcpy(&ds->data[ds->len], src, srclen +1);
+@@ -916,7 +950,7 @@
+       restlen = ds->alloc - ds->len;
+     }
+     while (srclen >= restlen);
+-    ds->data = realloc(ds->data, ds->alloc);
++    dstr_grow_(ds);
+ 
+     va_start(ap, src);
+     srclen = vsnprintf(&ds->data[ds->len], restlen, src, ap);
+@@ -939,6 +973,8 @@
+   {
+     ds->alloc = 256;
+     ds->data = malloc(ds->alloc);
++    if (!ds->data)
++      rip_die(1, "ERROR: out of memory (malloc failed)");
+   }
+ 
+   while ((c = fgetc(stream)) != EOF)
+@@ -946,7 +982,7 @@
+     if (ds->len +1 == ds->alloc)
+     {
+       ds->alloc *= 2;
+-      ds->data = realloc(ds->data, ds->alloc);
++      dstr_grow_(ds);
+     }
+     ds->data[ds->len++] = (char)c;
+     cnt ++;
+@@ -1008,6 +1044,9 @@
+   char * copy = strdup(ds->data);
+   size_t len = strlen(str);
+ 
++  if (!copy)
++    rip_die(1, "ERROR: out of memory (strdup failed)");
++
+   if (idx >= ds->len)
+     idx = ds->len;
+   else if (idx < 0)
+@@ -1022,6 +1061,8 @@
+     while (ds->len + len >= ds->alloc);
+     free(ds->data);
+     ds->data = malloc(ds->alloc);
++    if (!ds->data)
++      rip_die(1, "ERROR: out of memory (malloc failed)");
+   }
+ 
+   strncpy(ds->data, copy, idx);
+@@ -1065,7 +1106,7 @@
+ {
+   char *p1, *p2;
+ 
+-  if (idx + count >= ds->len)
++  if (idx + count > ds->len)
+     return;
+ 
+   p1 = &ds->data[idx];
+@@ -1078,6 +1119,7 @@
+     p2++;
+   }
+   *p1 = '\0';
++  ds->len -= count;
+ }
+ 
+ 
+@@ -1116,9 +1158,15 @@
+ void
+ dstrfixnewlines(dstr_t *ds)
+ {
++  // ds->len is size_t (unsigned): on an empty string, "ds->len - 1" wraps to SIZE_MAX
++  // instead of going negative, the same underflow dstrremovenewline() just below already
++  // guards against with this same "if (!ds->len) return;" check.
++  if (!ds->len)
++    return;
++
+   if (ds->data[ds->len -1] == '\r')
+     ds->data[ds->len -1] = '\n';
+-  else if (ds->data[ds->len -2] == '\r')
++  else if (ds->len >= 2 && ds->data[ds->len -2] == '\r')
+   {
+     ds->data[ds->len -1] = '\n';
+     ds->data[ds->len -2] = '\0';
+@@ -1172,7 +1220,13 @@
+   if (!ds->len)
+     return;
+ 
+-  while (isspace(ds->data[ds->len - 1]))
++  // The entry check above only protects the *first* access: if every remaining character
++  // is whitespace, the loop itself drives ds->len (size_t, unsigned) down to 0 and then
++  // past it. "ds->len - 1" then wraps to SIZE_MAX, and "&ds->data[SIZE_MAX]" wraps back
++  // (pointer arithmetic is modulo the address space) to one byte before ds->data -- an
++  // out-of-bounds read the loop has no business continuing past, whatever that byte
++  // happens to classify as.
++  while (ds->len > 0 && isspace((unsigned char)ds->data[ds->len - 1]))
+     ds->len -= 1;
+   ds->data[ds->len] = '\0';
+ }
+@@ -1258,7 +1312,7 @@
+   if (list->first)
+   {
+     item->next = list->first;
+-    list->first->next = item;
++    list->first->prev = item;
+     list->first = item;
+   }
+   else
