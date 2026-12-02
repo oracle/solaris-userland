@@ -1,15 +1,25 @@
-Allow the HTTP/2 flow-control test more time on slower SPARC systems.
-
-The test validates connection reuse after closing a buffered response, not the
-session timeout itself.  Its two-second limit expires before the follow-up
-response arrives on SPARC, while adjacent flow-control tests take substantially
-longer there.
-
-Not suitable for upstream.
+Allow the HTTP/2 tests time to establish TLS on SPARC. The buffered-body
+test checks connection reuse. In 32-bit builds, the TLS handshake also
+exceeds the one-second I/O deadline used by the two response-body tests.
+Scale the reader and server delays with the I/O deadline. The server must
+stay paused across a second timeout period if a write re-arms the read.
 
 --- a/tests/http2-test.c
 +++ b/tests/http2-test.c
-@@ -731,7 +731,11 @@ do_flow_control_close_buffered_body_test (Test *test, gconstpointer data)
+@@ -34,6 +34,12 @@ typedef struct {
+ #define LARGE_N_CHARS 24
+ #define LARGE_CHARS_REPEAT 1024
+ 
++#if defined(__sparc) && GLIB_SIZEOF_VOID_P == 4
++#define BODY_IO_TIMEOUT_SECONDS 10
++#else
++#define BODY_IO_TIMEOUT_SECONDS 1
++#endif
++
+ // This just needs to be larger than our default window size in soup-connection.c
+ #define REALLY_LARGE_BUFFER_SIZE 62914600
+ 
+@@ -750,7 +756,11 @@ do_flow_control_close_buffered_body_test
          GError *error = NULL;
          WindowSize window_size = { -1, REALLY_LARGE_BUFFER_SIZE };
  
@@ -21,3 +31,37 @@ Not suitable for upstream.
  
          closed_uri = g_uri_parse_relative (base_uri, "/larger-than-window", SOUP_HTTP_URI_FLAGS, NULL);
          closed_msg = soup_message_new_from_uri (SOUP_METHOD_GET, closed_uri);
+@@ -841,13 +851,13 @@ do_flow_control_timeout_test (Test *test
+         GError *error = NULL;
+         gboolean waited = FALSE;
+ 
+-        soup_session_set_timeout (test->session, 1);
++        soup_session_set_timeout (test->session, BODY_IO_TIMEOUT_SECONDS);
+         response_stream = send_large_and_fill_stream_window (test->session, &msg);
+ 
+         /* The server can't send the rest of the body until we consume what it
+          * already sent, so a reader slower than the timeout must not make the
+          * connection time out. */
+-        g_timeout_add (1500, (GSourceFunc)set_flag_cb, &waited);
++        g_timeout_add (1500 * BODY_IO_TIMEOUT_SECONDS, (GSourceFunc)set_flag_cb, &waited);
+         while (!waited)
+                 g_main_context_iteration (g_main_context_default (), TRUE);
+ 
+@@ -1523,7 +1533,7 @@ do_timeout_while_reading_body_test (Test
+         GBytes *response;
+         GError *error = NULL;
+ 
+-        soup_session_set_timeout (test->session, 1);
++        soup_session_set_timeout (test->session, BODY_IO_TIMEOUT_SECONDS);
+         response_stream = send_large_and_fill_stream_window (test->session, &msg);
+ 
+         /* The server doesn't respond to this one in time, so the connection
+@@ -1658,7 +1668,7 @@ server_handler (SoupServer        *serve
+ 
+                         soup_server_message_pause (msg);
+                         timeout = soup_add_timeout (g_main_context_get_thread_default (),
+-                                                    is_timeout ? 4000 : 1000,
++                                                    is_timeout ? 4000 * BODY_IO_TIMEOUT_SECONDS : 1000,
+                                                     (GSourceFunc)unpause_message, g_object_ref (msg));
+                         g_source_unref (timeout);
+                 }

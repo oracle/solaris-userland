@@ -30,14 +30,14 @@ CTF_MODE =		relaxed
 include ../../../make-rules/shared-macros.mk
 
 COMPONENT_NAME=		libsoup
-COMPONENT_VERSION=	3.8.0
+COMPONENT_VERSION=	3.8.1
 COMPONENT_PROJECT_URL=	https://wiki.gnome.org/Projects/libsoup
 COMPONENT_ARCHIVE_HASH=	\
-    sha256:bbf08fa3e03a88c31a3d27a0d87cb422e9490f2d08e149211103df6d638a2238
+    sha256:5013dcef9136f6f861e6529fca578af50c1f52a39219027fb5aff652d1371a04
 COMPONENT_BUGDB=	gnome/libraries
 COMPONENT_ANITYA_ID=	11483
 
-COMPONENT_BAID=		447919
+COMPONENT_BAID=		472743
 BUILD_STYLE=		meson
 
 include $(WS_MAKE_RULES)/gnome-component.mk
