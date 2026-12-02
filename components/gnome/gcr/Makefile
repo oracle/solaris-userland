@@ -30,14 +30,14 @@ CTF_MODE =		relaxed
 include ../../../make-rules/shared-macros.mk
 
 COMPONENT_NAME=		gcr
-COMPONENT_VERSION=	3.38.0
+COMPONENT_VERSION=	3.41.2
 COMPONENT_PROJECT_URL=	https://developer.gnome.org/gcr/
 COMPONENT_ARCHIVE_HASH= \
-	sha256:a64cc7b65757fc2cd16de1708d132a16d05cd1f62c6eba436d56fe45d4ba27e1
+	sha256:bad10f3c553a0e1854649ab59c5b2434da22ca1a54ae6138f1f53961567e1ab7
 COMPONENT_BUGDB=        gnome/security
 COMPONENT_ANITYA_ID=	11801
 
-COMPONENT_BAID=		90534
+COMPONENT_BAID=		465775
 BUILD_STYLE=            meson
 
 include $(WS_MAKE_RULES)/gnome-component.mk
@@ -54,10 +54,20 @@ COMPONENT_INSTALL_ENV += PATH=$(GNUBIN):$(PATH)
 CFLAGS.studio += $(studio_FEATURES_EXTENSIONS)
 
 CONFIGURE_OPTIONS.32 += -Dintrospection=false
+# gi-docgen is not packaged for Solaris, so skip generated documentation.
+CONFIGURE_OPTIONS += -Dgtk_doc=false
+# The GCR 3 SSH agent is a new feature not delivered by this package.
+CONFIGURE_OPTIONS += -Dssh_agent=false
 # Fix 64-bit builds.
 CONFIGURE_OPTIONS += --libexecdir=$(USRLIBDIR)
 
 COMPONENT_TEST_MASTER = $(COMPONENT_TEST_RESULTS_DIR)/results-all.master
+# Normalize test names and summaries across Meson output formats.
+COMPONENT_TEST_TRANSFORMS += \
+	'-e "s/^gcr://; s@ / @ @; s/ - gcr:/ /" ' \
+	'-e "s/[[:space:]][[:space:]]*/ /g" ' \
+	'-e "/^Expected Fail: 0$$/d; /^Unexpected Pass: 0$$/d" ' \
+	'-e "/^Skipped: 0$$/d; /^Timeout: 0$$/d" '
 
 # g-ir-scanner
 CC_PIC_MODE = $(CC_PIC_DISABLE)

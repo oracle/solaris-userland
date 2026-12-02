@@ -1,0 +1,54 @@
+Backport the ASN.1 and buffer integer overflow fixes from GCR MR 141.
+Source: https://gitlab.gnome.org/GNOME/gcr/-/merge_requests/141
+Upstream commits: d69d0facd6a93b54911f5a009d9926fcb6710c10, 1c70f71704d1609819aaf41149d2157cbf25758f
+---
+diff --git a/egg/egg-asn1x.c b/egg/egg-asn1x.c
+index 30af6fdb..d2e323b3 100644
+--- a/egg/egg-asn1x.c
++++ b/egg/egg-asn1x.c
+@@ -702,8 +702,8 @@ atlv_parse_cls_tag (const guchar *at,
+                     gulong *tag,
+                     gint *off)
+ {
+-	gint punt, ris, last;
+-	gint n_data;
++	guint punt, ris, last;
++	guint n_data;
+ 	guchar val;
+ 
+ 	g_assert (end >= at);
+@@ -763,9 +763,9 @@ atlv_parse_length (const guchar *at,
+                    const guchar *end,
+                    gint *off)
+ {
+-	gint ans, last;
+-	gint k, punt;
+-	gint n_data;
++	guint ans, last;
++	guint k, punt;
++	guint n_data;
+ 
+ 	g_assert (at != NULL);
+ 	g_assert (end != NULL);
+@@ -810,7 +810,7 @@ atlv_parse_length (const guchar *at,
+ 		}
+ 
+ 		*off = punt;
+-		return ans;
++		return (gint) ans;
+ 	}
+ }
+ 
+diff --git a/egg/egg-buffer.c b/egg/egg-buffer.c
+index e108bdad..2087ea40 100644
+--- a/egg/egg-buffer.c
++++ b/egg/egg-buffer.c
+@@ -321,7 +321,7 @@ egg_buffer_encode_uint32 (unsigned char* buf, uint32_t val)
+ uint32_t
+ egg_buffer_decode_uint32 (unsigned char* ptr)
+ {
+-	uint32_t val = ptr[0] << 24 | ptr[1] << 16 | ptr[2] << 8 | ptr[3];
++	uint32_t val = (uint32_t) ptr[0] << 24 | ptr[1] << 16 | ptr[2] << 8 | ptr[3];
+ 	return val;
+ }
+ 

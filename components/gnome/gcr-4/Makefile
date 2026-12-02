@@ -30,27 +30,38 @@ CTF_MODE =		relaxed
 include ../../../make-rules/shared-macros.mk
 
 COMPONENT_NAME=		gcr
-COMPONENT_VERSION=	4.1.0
+COMPONENT_VERSION=	4.4.1
 COMPONENT_PROJECT_URL=	https://developer.gnome.org/gcr/
 COMPONENT_ARCHIVE_HASH= \
-	sha256:9ceaad29284ba919b9216e2888c18ec67240c2c93b3a4856bc5488bbc1f3a383
+	sha256:c4442c15d4330f17a1f5194df08c576877af68412ab2521446a93bd5e24c931b
 COMPONENT_BUGDB=        gnome/security
 COMPONENT_ANITYA_ID=	11801
 
-COMPONENT_BAID=		157013
+COMPONENT_BAID=		465773
 BUILD_STYLE=            meson
 
 include $(WS_MAKE_RULES)/gnome-component.mk
+
+# Keep askpass socket paths below the AF_UNIX limit.
+GCR_TEST_RUNTIME_DIR = $(WS_TOP)/tmp/gcr4-$(MACH64)
+COMPONENT_PRE_TEST_ACTION = $(MKDIR) -m 0700 $(GCR_TEST_RUNTIME_DIR);
+COMPONENT_POST_TEST_ACTION = $(RM) -r $(GCR_TEST_RUNTIME_DIR);
+COMPONENT_TEST_ENV += XDG_RUNTIME_DIR=$(GCR_TEST_RUNTIME_DIR)
 include $(WS_MAKE_RULES)/test-x11.mk
 
 # Requires gi-docgen
 CONFIGURE_OPTIONS += -Dgtk_doc=false
+# The libgcrypt backend aborts secret exchange under Solaris FIPS mode.
+CONFIGURE_OPTIONS += -Dcrypto=gnutls
 # Disable this for now since its part of gnome-keyring-daemon
 CONFIGURE_OPTIONS += -Dssh_agent=false
 
 COMPONENT_TEST_MASTER = $(COMPONENT_TEST_RESULTS_DIR)/results-all.master
 COMPONENT_TEST_TRANSFORMS += \
         '-n ' \
+	'-e "s/[[:space:]][[:space:]]*/ /g" ' \
+	'-e "/^Expected Fail: 0$$/d; /^Unexpected Pass: 0$$/d" ' \
+	'-e "/^Skipped: 0$$/d; /^Timeout: 0$$/d" ' \
         '-e "/Ok:/p" ' \
         '-e "/Fail:/p" ' \
         '-e "/Pass:/p" ' \
@@ -69,4 +80,4 @@ REQUIRED_PACKAGES += library/desktop/pango
 REQUIRED_PACKAGES += library/glib2
 REQUIRED_PACKAGES += system/library
 REQUIRED_PACKAGES += system/library/libc
-REQUIRED_PACKAGES += system/library/security/libgcrypt
+REQUIRED_PACKAGES += library/gnutls-3
