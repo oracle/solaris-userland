@@ -1,0 +1,26 @@
+From upstream:
+https://github.com/libsndfile/libsndfile/commit/bff6b85064cbee54ee1dbcc11c1fcc5265993623
+
+From bff6b85064cbee54ee1dbcc11c1fcc5265993623 Mon Sep 17 00:00:00 2001
+From: Saddam <saddamr3e@gmail.com>
+Date: Tue, 14 Jul 2026 20:30:03 +0530
+Subject: [PATCH] avr: Fix over-read when printing ext/user fields
+
+ext[20] and user[64] are filled to their full width from the file with no NUL, then passed to psf_log_printf with a plain %s. strlen then runs past the field, and since user is the last AVR_HEADER member the read goes off the end of the stack struct. Cap each %s to the field size.
+---
+ src/avr.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/avr.c b/src/avr.c
+index 2a9ecda05..e58be901f 100644
+--- a/src/avr.c
++++ b/src/avr.c
+@@ -157,7 +157,7 @@ avr_read_header (SF_PRIVATE *psf)
+ 	psf_binheader_readf (psf, "E222", &hdr.res1, &hdr.res2, &hdr.res3) ;
+ 	psf_binheader_readf (psf, "bb", hdr.ext, sizeof (hdr.ext), hdr.user, sizeof (hdr.user)) ;
+ 
+-	psf_log_printf (psf, "  Ext         : %s\n  User        : %s\n", hdr.ext, hdr.user) ;
++	psf_log_printf (psf, "  Ext         : %.20s\n  User        : %.64s\n", hdr.ext, hdr.user) ;
+ 
+ 	psf->endian = SF_ENDIAN_BIG ;
+ 

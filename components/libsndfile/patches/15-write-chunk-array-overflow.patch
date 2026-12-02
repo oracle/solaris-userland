@@ -1,0 +1,37 @@
+From upstream:
+https://github.com/libsndfile/libsndfile/commit/5d165fb978ee5fd40bbab55b015a1e0ece261db1
+
+From 5d165fb978ee5fd40bbab55b015a1e0ece261db1 Mon Sep 17 00:00:00 2001
+From: Mike German <mike@stepsventures.com>
+Date: Mon, 6 Jul 2026 22:21:18 -0400
+Subject: [PATCH] chunk: Fix heap overflow in psf_save_write_chunk
+
+When the write-chunk array is full, psf_save_write_chunk grows it with
+realloc but never records the new capacity in pchk->count. The array
+therefore keeps reporting its original size, the grow branch runs on
+every subsequent call, and pchk->used eventually indexes past the end
+of the allocation, overwriting adjacent heap memory.
+
+Store the new capacity after a successful realloc, matching the
+existing behaviour of psf_store_read_chunk. Reachable through the
+public sf_set_chunk API for WAV, AIFF, CAF and ALAC writers.
+
+Fixes AddressSanitizer heap-buffer-overflow reported in issue #1114.
+
+Signed-off-by: Mike German <mike@stepsventures.com>
+---
+ src/chunk.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/src/chunk.c b/src/chunk.c
+index 9b181fc74..d8daf0402 100644
+--- a/src/chunk.c
++++ b/src/chunk.c
+@@ -246,6 +246,7 @@ psf_save_write_chunk (WRITE_CHUNKS * pchk, const SF_CHUNK_INFO * chunk_info)
+ 			return SFE_MALLOC_FAILED ;
+ 			} else {
+ 			pchk->chunks = new_chunks;
++			pchk->count = new_count ;
+ 			} ;
+ 		} ;
+ 

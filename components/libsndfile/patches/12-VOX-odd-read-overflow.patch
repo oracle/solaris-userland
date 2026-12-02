@@ -1,0 +1,32 @@
+From upstream:
+https://github.com/libsndfile/libsndfile/commit/a3827572eb0407e5e61c074bfb8fdc17b197e279
+
+From a3827572eb0407e5e61c074bfb8fdc17b197e279 Mon Sep 17 00:00:00 2001
+From: "copilot-swe-agent[bot]" <198982749+Copilot@users.noreply.github.com>
+Date: Wed, 1 Jul 2026 01:35:11 +0000
+Subject: [PATCH] Fix heap-buffer-overflow in vox_read_block (vox_adpcm.c)
+
+When len - indx is odd (e.g. 1), code_count rounds up to 1, and
+ima_oki_adpcm_decode_block produces pcm_count = 2. The subsequent
+memcpy then writes 2 samples (4 bytes) past the end of a 1-sample
+(2-byte) output buffer, triggering an AddressSanitizer
+heap-buffer-overflow detected by OSS-Fuzz.
+
+Fix: cap pvox->pcm_count to min(pvox->pcm_count, len - indx) before
+the memcpy so we never exceed the caller-supplied output buffer.
+---
+ src/vox_adpcm.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/src/vox_adpcm.c b/src/vox_adpcm.c
+index e206675c0..cfc83ee1a 100644
+--- a/src/vox_adpcm.c
++++ b/src/vox_adpcm.c
+@@ -139,6 +139,7 @@ vox_read_block (SF_PRIVATE *psf, IMA_OKI_ADPCM *pvox, short *ptr, int len)
+ 
+ 		ima_oki_adpcm_decode_block (pvox) ;
+ 
++		pvox->pcm_count = SF_MIN (pvox->pcm_count, len - indx) ;
+ 		memcpy (&(ptr [indx]), pvox->pcm, pvox->pcm_count * sizeof (short)) ;
+ 		indx += pvox->pcm_count ;
+ 		} ;

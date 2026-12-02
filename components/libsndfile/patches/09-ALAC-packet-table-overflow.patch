@@ -1,0 +1,26 @@
+From upstream:
+https://github.com/libsndfile/libsndfile/commit/1e9be3ed78c97e96cb9a99f3d13ed0b74362a509
+
+From 1e9be3ed78c97e96cb9a99f3d13ed0b74362a509 Mon Sep 17 00:00:00 2001
+From: Jeremy Friesner <jaf@meyersound.com>
+Date: Tue, 10 Oct 2023 00:22:27 -0700
+Subject: [PATCH] Fix for issue #973 (buffer overrun in alac_pakt_encode())
+ (#974)
+
+---
+ src/alac.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/alac.c b/src/alac.c
+index a6668f367..33d0a2202 100644
+--- a/src/alac.c
++++ b/src/alac.c
+@@ -885,7 +885,7 @@ alac_pakt_encode (const SF_PRIVATE *psf, uint32_t * pakt_size_out)
+ 	plac = psf->codec_data ;
+ 	info = plac->pakt_info ;
+ 
+-	allocated = 100 + 2 * info->count ;
++	allocated = 100 + 4 * info->count ;
+ 	if ((data = calloc (1, allocated)) == NULL)
+ 		return NULL ;
+ 

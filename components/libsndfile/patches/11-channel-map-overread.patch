@@ -1,0 +1,92 @@
+From upstream:
+https://github.com/libsndfile/libsndfile/commit/daf79ae663e6a52ecf3674ec8f63fa35df495d7d
+
+From daf79ae663e6a52ecf3674ec8f63fa35df495d7d Mon Sep 17 00:00:00 2001
+From: Alb3e3 <74142887+Alb3e3@users.noreply.github.com>
+Date: Sat, 27 Jun 2026 14:13:17 +0200
+Subject: [PATCH] caf, aiff: fix heap buffer over-read in channel map parsing
+
+The CAF 'chan' and AIFF channel-layout chunk handlers size the
+psf->channel_map allocation with SF_MIN (psf->sf.channels, layout_tag
+channel count). When a file declares more channels in its desc/COMM
+chunk than the channel-layout tag describes, the buffer is allocated
+for the smaller layout-tag count.
+
+However, every consumer of psf->channel_map reads psf->sf.channels
+entries from it. In particular SFC_GET_CHANNEL_MAP_INFO does
+
+    memcpy (data, psf->channel_map, sizeof (int) * psf->sf.channels) ;
+
+and aiff_caf_find_channel_layout_tag() compares psf->sf.channels
+entries. With channels > layout-tag count this reads past the end of
+the allocation: a heap buffer over-read that leaks adjacent heap memory
+into the caller's buffer (up to ~4 KB with channels = 1024).
+
+Allocate the channel map for the full psf->sf.channels count, zero-fill
+it, and copy only the smaller layout-tag count. Valid files where the
+counts match are unaffected.
+
+Reproduced with AddressSanitizer via a crafted CAF (desc channels = 8,
+'chan' layout tag = stereo) calling SFC_GET_CHANNEL_MAP_INFO: heap
+over-read of 24 bytes before the fix, clean after.
+---
+ src/aiff.c | 12 +++++++++---
+ src/caf.c  | 12 +++++++++---
+ 2 files changed, 18 insertions(+), 6 deletions(-)
+
+diff --git a/src/aiff.c b/src/aiff.c
+index 6d8f1bc83..e36b21e06 100644
+--- a/src/aiff.c
++++ b/src/aiff.c
+@@ -1790,14 +1790,20 @@ aiff_read_chanmap (SF_PRIVATE * psf, unsigned dword)
+ 		psf_binheader_readf (psf, "j", dword - bytesread) ;
+ 
+ 	if (map_info->channel_map != NULL)
+-	{	size_t chanmap_size = SF_MIN (psf->sf.channels, layout_tag & 0xffff) * sizeof (psf->channel_map [0]) ;
++	{	/* The channel map buffer must hold psf->sf.channels entries, because that
++		** is how many SFC_GET_CHANNEL_MAP_INFO and the channel-layout matcher read
++		** back. The layout tag may describe fewer channels than the file declares,
++		** so size the allocation by the channel count and copy only the smaller of
++		** the two to avoid a heap over-read. */
++		size_t chanmap_size = (size_t) psf->sf.channels * sizeof (psf->channel_map [0]) ;
++		size_t copy_size = SF_MIN (psf->sf.channels, layout_tag & 0xffff) * sizeof (psf->channel_map [0]) ;
+ 
+ 		free (psf->channel_map) ;
+ 
+-		if ((psf->channel_map = malloc (chanmap_size)) == NULL)
++		if ((psf->channel_map = calloc (1, chanmap_size)) == NULL)
+ 			return SFE_MALLOC_FAILED ;
+ 
+-		memcpy (psf->channel_map, map_info->channel_map, chanmap_size) ;
++		memcpy (psf->channel_map, map_info->channel_map, copy_size) ;
+ 		} ;
+ 
+ 	return 0 ;
+diff --git a/src/caf.c b/src/caf.c
+index a2916c33b..670b09b43 100644
+--- a/src/caf.c
++++ b/src/caf.c
+@@ -811,14 +811,20 @@ caf_read_chanmap (SF_PRIVATE * psf, sf_count_t chunk_size)
+ 		psf_binheader_readf (psf, "j", chunk_size - bytesread) ;
+ 
+ 	if (map_info && map_info->channel_map != NULL)
+-	{	size_t chanmap_size = SF_MIN (psf->sf.channels, layout_tag & 0xff) * sizeof (psf->channel_map [0]) ;
++	{	/* The channel map buffer must hold psf->sf.channels entries, because that
++		** is how many SFC_GET_CHANNEL_MAP_INFO and the channel-layout matcher read
++		** back. The layout tag may describe fewer channels than the file declares,
++		** so size the allocation by the channel count and copy only the smaller of
++		** the two to avoid a heap over-read. */
++		size_t chanmap_size = (size_t) psf->sf.channels * sizeof (psf->channel_map [0]) ;
++		size_t copy_size = SF_MIN (psf->sf.channels, layout_tag & 0xff) * sizeof (psf->channel_map [0]) ;
+ 
+ 		free (psf->channel_map) ;
+ 
+-		if ((psf->channel_map = malloc (chanmap_size)) == NULL)
++		if ((psf->channel_map = calloc (1, chanmap_size)) == NULL)
+ 			return SFE_MALLOC_FAILED ;
+ 
+-		memcpy (psf->channel_map, map_info->channel_map, chanmap_size) ;
++		memcpy (psf->channel_map, map_info->channel_map, copy_size) ;
+ 		} ;
+ 
+ 	return 0 ;

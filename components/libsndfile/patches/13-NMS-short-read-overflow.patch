@@ -1,0 +1,29 @@
+From upstream:
+https://github.com/libsndfile/libsndfile/commit/90ef19af9218f1c8c8f88f5a6a2e9ebb6859dc71
+
+From 90ef19af9218f1c8c8f88f5a6a2e9ebb6859dc71 Mon Sep 17 00:00:00 2001
+From: Saddam <saddamr3e@gmail.com>
+Date: Sat, 4 Jul 2026 00:39:05 +0530
+Subject: [PATCH] nms_adpcm: Fix out-of-bounds write on short read
+
+block is unsigned short *, so `block + (k * sizeof (short))` steps 2k
+elements in, not k. On a partial final block the zero-fill then starts
+at block[2k] and runs shortsperblock-k shorts, past block[NMS_BLOCK_SHORTS_32]
+into the adjacent samples[]. Use block + k.
+---
+ src/nms_adpcm.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/nms_adpcm.c b/src/nms_adpcm.c
+index 61d171c73..0f0dab9f6 100644
+--- a/src/nms_adpcm.c
++++ b/src/nms_adpcm.c
+@@ -703,7 +703,7 @@ psf_nms_adpcm_decode_block (SF_PRIVATE *psf, NMS_ADPCM_PRIVATE *pnms)
+ 
+ 	if ((k = (int) psf_fread (pnms->block, sizeof (short), pnms->shortsperblock, psf)) != pnms->shortsperblock)
+ 	{	psf_log_printf (psf, "*** Warning : short read (%d != %d).\n", k, pnms->shortsperblock) ;
+-		memset (pnms->block + (k * sizeof (short)), 0, (pnms->shortsperblock - k) * sizeof (short)) ;
++		memset (pnms->block + k, 0, (pnms->shortsperblock - k) * sizeof (short)) ;
+ 		} ;
+ 
+ 	if (CPU_IS_BIG_ENDIAN)

@@ -1,0 +1,26 @@
+Backported from upstream:
+https://github.com/libsndfile/libsndfile/commit/7ff854d1e0bd9a751a9ff52ed980c62afced91fe
+
+From 7ff854d1e0bd9a751a9ff52ed980c62afced91fe Mon Sep 17 00:00:00 2001
+From: Saddam <saddamr3e@gmail.com>
+Date: Tue, 21 Jul 2026 20:49:11 +0530
+Subject: [PATCH] ircam: use psf_lrintf when reading samplerate
+
+The IRCAM header sample rate is a float read straight from the file. (int) samplerate is undefined when the value is out of int range or non-finite; psf_lrintf matches mat4/mat5 which convert a file sample rate the same way.
+---
+ src/ircam.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/ircam.c b/src/ircam.c
+index 3d73ba442..d0780d8a1 100644
+--- a/src/ircam.c
++++ b/src/ircam.c
+@@ -170,7 +170,7 @@ ircam_read_header	(SF_PRIVATE *psf)
+ 	/* Validate samplerate before downcast to int. */
+ 	if (!isfinite (samplerate) || samplerate <= 0.0f || samplerate > (float) INT_MAX)
+ 		return SFE_MALFORMED_FILE ;
+-	psf->sf.samplerate = (int) samplerate ;
++	psf->sf.samplerate = psf_lrintf (samplerate) ;
+ 
+ 	psf_log_printf (psf,	"  Sample Rate : %d\n"
+ 							"  Channels    : %d\n"

@@ -1,0 +1,478 @@
+From upstream:
+https://github.com/libsndfile/libsndfile/commit/04e033eda7fc1636ed5b6c6f4e870ee65e7ceb46
+
+From 04e033eda7fc1636ed5b6c6f4e870ee65e7ceb46 Mon Sep 17 00:00:00 2001
+From: XananasX7 <mehdiananas007@gmail.com>
+Date: Mon, 1 Jun 2026 06:30:16 +0000
+Subject: [PATCH] fix: extend blockwidth integer overflow fix to remaining 20
+ format handlers
+
+PR #979 fixed the signed integer overflow in blockwidth computation for
+ircam.c, mat4.c, mat5.c and pcm.c by casting to sf_count_t before
+the multiplication. However, the same class of bug remains in 20 other
+format handlers where psf->blockwidth = psf->bytewidth * psf->sf.channels
+uses plain int arithmetic that can overflow when channels or bytewidth
+are large (e.g. attacker-controlled audio file).
+
+Affected files (29 occurrences across 20 files):
+au.c, avr.c, caf.c, htk.c, mpc2k.c, nist.c, ogg_pcm.c, ogg_speex.c,
+paf.c, pvf.c, raw.c, rf64.c, sd2.c, svx.c, voc.c, w64.c, wav.c,
+wavlike.c, wve.c, xi.c
+
+Fix: add (sf_count_t) cast before each multiplication, matching the
+pattern established by PR #979.
+
+All 143 tests pass with ASAN enabled.
+---
+ src/au.c        | 4 ++--
+ src/avr.c       | 6 +++---
+ src/caf.c       | 4 ++--
+ src/htk.c       | 4 ++--
+ src/mpc2k.c     | 6 +++---
+ src/nist.c      | 6 +++---
+ src/ogg_pcm.c   | 2 +-
+ src/ogg_speex.c | 2 +-
+ src/paf.c       | 4 ++--
+ src/pvf.c       | 4 ++--
+ src/raw.c       | 2 +-
+ src/rf64.c      | 4 ++--
+ src/sd2.c       | 2 +-
+ src/svx.c       | 4 ++--
+ src/voc.c       | 4 ++--
+ src/w64.c       | 4 ++--
+ src/wav.c       | 2 +-
+ src/wavlike.c   | 4 ++--
+ src/wve.c       | 4 ++--
+ src/xi.c        | 6 +++---
+ 20 files changed, 39 insertions(+), 39 deletions(-)
+
+diff --git a/src/au.c b/src/au.c
+index f68f25871..d9a149748 100644
+--- a/src/au.c
++++ b/src/au.c
+@@ -131,7 +131,7 @@ au_open	(SF_PRIVATE *psf)
+ 
+ 	psf->container_close = au_close ;
+ 
+-	psf->blockwidth = psf->bytewidth * psf->sf.channels ;
++	psf->blockwidth = (sf_count_t) psf->bytewidth * psf->sf.channels ;
+ 
+ 	switch (subformat)
+ 	{	case SF_FORMAT_ULAW :	/* 8-bit Ulaw encoding. */
+@@ -446,7 +446,7 @@ au_read_header (SF_PRIVATE *psf)
+ 
+ 	psf_log_printf (psf, "  Channels    : %d\n", au_fmt.channels) ;
+ 
+-	psf->blockwidth = psf->sf.channels * psf->bytewidth ;
++	psf->blockwidth = (sf_count_t) psf->sf.channels * psf->bytewidth ;
+ 
+ 	if (! psf->sf.frames && psf->blockwidth)
+ 		psf->sf.frames = (psf->filelength - psf->dataoffset) / psf->blockwidth ;
+diff --git a/src/avr.c b/src/avr.c
+index 1bc1ffc90..2a9ecda05 100644
+--- a/src/avr.c
++++ b/src/avr.c
+@@ -97,7 +97,7 @@ avr_open	(SF_PRIVATE *psf)
+ 
+ 	psf->container_close = avr_close ;
+ 
+-	psf->blockwidth = psf->bytewidth * psf->sf.channels ;
++	psf->blockwidth = (sf_count_t) psf->bytewidth * psf->sf.channels ;
+ 
+ 	error = pcm_init (psf) ;
+ 
+@@ -170,7 +170,7 @@ avr_read_header (SF_PRIVATE *psf)
+ 	if (psf_ftell (psf) != psf->dataoffset)
+ 		psf_binheader_readf (psf, "j", psf->dataoffset - psf_ftell (psf)) ;
+ 
+-	psf->blockwidth = psf->sf.channels * psf->bytewidth ;
++	psf->blockwidth = (sf_count_t) psf->sf.channels * psf->bytewidth ;
+ 
+ 	if (psf->sf.frames == 0 && psf->blockwidth)
+ 		psf->sf.frames = (psf->filelength - psf->dataoffset) / psf->blockwidth ;
+@@ -195,7 +195,7 @@ avr_write_header (SF_PRIVATE *psf, int calc_length)
+ 		if (psf->dataend)
+ 			psf->datalength -= psf->filelength - psf->dataend ;
+ 
+-		psf->sf.frames = psf->datalength / (psf->bytewidth * psf->sf.channels) ;
++		psf->sf.frames = psf->datalength / ((sf_count_t) psf->bytewidth * psf->sf.channels) ;
+ 		} ;
+ 
+ 	/* Reset the current header length to zero. */
+diff --git a/src/caf.c b/src/caf.c
+index a886bf562..a2916c33b 100644
+--- a/src/caf.c
++++ b/src/caf.c
+@@ -138,7 +138,7 @@ caf_open (SF_PRIVATE *psf)
+ 		if (format != SF_FORMAT_CAF)
+ 			return	SFE_BAD_OPEN_FORMAT ;
+ 
+-		psf->blockwidth = psf->bytewidth * psf->sf.channels ;
++		psf->blockwidth = (sf_count_t) psf->bytewidth * psf->sf.channels ;
+ 
+ 		if (psf->file.mode != SFM_RDWR || psf->filelength < 44)
+ 		{	psf->filelength = 0 ;
+@@ -600,7 +600,7 @@ caf_write_header (SF_PRIVATE *psf, int calc_length)
+ 			psf->datalength -= psf->filelength - psf->dataend ;
+ 
+ 		if (psf->bytewidth > 0)
+-			psf->sf.frames = psf->datalength / (psf->bytewidth * psf->sf.channels) ;
++			psf->sf.frames = psf->datalength / ((sf_count_t) psf->bytewidth * psf->sf.channels) ;
+ 		} ;
+ 
+ 	/* Reset the current header length to zero. */
+diff --git a/src/htk.c b/src/htk.c
+index 1041a8481..24dc23ee6 100644
+--- a/src/htk.c
++++ b/src/htk.c
+@@ -76,7 +76,7 @@ htk_open	(SF_PRIVATE *psf)
+ 
+ 	psf->container_close = htk_close ;
+ 
+-	psf->blockwidth = psf->bytewidth * psf->sf.channels ;
++	psf->blockwidth = (sf_count_t) psf->bytewidth * psf->sf.channels ;
+ 
+ 	switch (subformat)
+ 	{	case SF_FORMAT_PCM_16 :	/* 16-bit linear PCM. */
+@@ -216,7 +216,7 @@ htk_read_header (SF_PRIVATE *psf)
+ 
+ 	psf->datalength = psf->filelength - psf->dataoffset ;
+ 
+-	psf->blockwidth = psf->sf.channels * psf->bytewidth ;
++	psf->blockwidth = (sf_count_t) psf->sf.channels * psf->bytewidth ;
+ 
+ 	if (! psf->sf.frames && psf->blockwidth)
+ 		psf->sf.frames = (psf->filelength - psf->dataoffset) / psf->blockwidth ;
+diff --git a/src/mpc2k.c b/src/mpc2k.c
+index 733f1f4bc..730fdc871 100644
+--- a/src/mpc2k.c
++++ b/src/mpc2k.c
+@@ -80,7 +80,7 @@ mpc2k_open	(SF_PRIVATE *psf)
+ 
+ 	psf->container_close = mpc2k_close ;
+ 
+-	psf->blockwidth = psf->bytewidth * psf->sf.channels ;
++	psf->blockwidth = (sf_count_t) psf->bytewidth * psf->sf.channels ;
+ 
+ 	error = pcm_init (psf) ;
+ 
+@@ -115,7 +115,7 @@ mpc2k_write_header (SF_PRIVATE *psf, int calc_length)
+ 		psf->dataoffset = HEADER_LENGTH ;
+ 		psf->datalength = psf->filelength - psf->dataoffset ;
+ 
+-		psf->sf.frames = psf->datalength / (psf->bytewidth * psf->sf.channels) ;
++		psf->sf.frames = psf->datalength / ((sf_count_t) psf->bytewidth * psf->sf.channels) ;
+ 		} ;
+ 
+ 	/* Reset the current header length to zero. */
+@@ -192,7 +192,7 @@ mpc2k_read_header (SF_PRIVATE *psf)
+ 	psf->endian = SF_ENDIAN_LITTLE ;
+ 
+ 	psf->datalength = psf->filelength - psf->dataoffset ;
+-	psf->blockwidth = psf->sf.channels * psf->bytewidth ;
++	psf->blockwidth = (sf_count_t) psf->sf.channels * psf->bytewidth ;
+ 	psf->sf.frames = psf->datalength / psf->blockwidth ;
+ 
+ 	psf->sf.frames = (psf->filelength - psf->dataoffset) / psf->blockwidth ;
+diff --git a/src/nist.c b/src/nist.c
+index 657c4d41f..bd17276dd 100644
+--- a/src/nist.c
++++ b/src/nist.c
+@@ -70,7 +70,7 @@ nist_open	(SF_PRIVATE *psf)
+ 		if (psf->endian == 0 || psf->endian == SF_ENDIAN_CPU)
+ 			psf->endian = (CPU_IS_BIG_ENDIAN) ? SF_ENDIAN_BIG : SF_ENDIAN_LITTLE ;
+ 
+-		psf->blockwidth = psf->bytewidth * psf->sf.channels ;
++		psf->blockwidth = (sf_count_t) psf->bytewidth * psf->sf.channels ;
+ 		psf->sf.frames = 0 ;
+ 
+ 		if ((error = nist_write_header (psf, SF_FALSE)))
+@@ -224,7 +224,7 @@ nist_read_header (SF_PRIVATE *psf)
+ 		return SFE_NIST_BAD_ENCODING ;
+ 		} ;
+ 
+-	psf->blockwidth = psf->sf.channels * psf->bytewidth ;
++	psf->blockwidth = (sf_count_t) psf->sf.channels * psf->bytewidth ;
+ 	psf->datalength = psf->filelength - psf->dataoffset ;
+ 
+ 	psf_fseek (psf, psf->dataoffset, SEEK_SET) ;
+@@ -300,7 +300,7 @@ nist_write_header (SF_PRIVATE *psf, int calc_length)
+ 			psf->datalength -= psf->filelength - psf->dataend ;
+ 
+ 		if (psf->bytewidth > 0)
+-			psf->sf.frames = psf->datalength / (psf->bytewidth * psf->sf.channels) ;
++			psf->sf.frames = psf->datalength / ((sf_count_t) psf->bytewidth * psf->sf.channels) ;
+ 		} ;
+ 
+ 	if (psf->endian == SF_ENDIAN_BIG)
+diff --git a/src/ogg_pcm.c b/src/ogg_pcm.c
+index f105214b7..ac2466458 100644
+--- a/src/ogg_pcm.c
++++ b/src/ogg_pcm.c
+@@ -107,7 +107,7 @@ ogg_pcm_open (SF_PRIVATE *psf)
+ 		} ;
+ 
+ 	psf->bytewidth = 1 ;
+-	psf->blockwidth = psf->bytewidth * psf->sf.channels ;
++	psf->blockwidth = (sf_count_t) psf->bytewidth * psf->sf.channels ;
+ 
+ #if 0
+ 	psf->seek = opcm_seek ;
+diff --git a/src/ogg_speex.c b/src/ogg_speex.c
+index 546cf35d7..43f6fc2ed 100644
+--- a/src/ogg_speex.c
++++ b/src/ogg_speex.c
+@@ -123,7 +123,7 @@ ogg_speex_open (SF_PRIVATE *psf)
+ 		} ;
+ 
+ 	psf->bytewidth = 1 ;
+-	psf->blockwidth = psf->bytewidth * psf->sf.channels ;
++	psf->blockwidth = (sf_count_t) psf->bytewidth * psf->sf.channels ;
+ 
+ #if 0
+ 	psf->seek = spx_seek ;
+diff --git a/src/paf.c b/src/paf.c
+index c5da5ef92..f24bf19f7 100644
+--- a/src/paf.c
++++ b/src/paf.c
+@@ -223,7 +223,7 @@ paf_read_header	(SF_PRIVATE *psf)
+ 
+ 					psf->sf.format |= SF_FORMAT_PCM_S8 ;
+ 
+-					psf->blockwidth = psf->bytewidth * psf->sf.channels ;
++					psf->blockwidth = (sf_count_t) psf->bytewidth * psf->sf.channels ;
+ 					psf->sf.frames = psf->datalength / psf->blockwidth ;
+ 					break ;
+ 
+@@ -233,7 +233,7 @@ paf_read_header	(SF_PRIVATE *psf)
+ 
+ 					psf->sf.format |= SF_FORMAT_PCM_16 ;
+ 
+-					psf->blockwidth = psf->bytewidth * psf->sf.channels ;
++					psf->blockwidth = (sf_count_t) psf->bytewidth * psf->sf.channels ;
+ 					psf->sf.frames = psf->datalength / psf->blockwidth ;
+ 					break ;
+ 
+diff --git a/src/pvf.c b/src/pvf.c
+index 714f5b380..bbbfab8de 100644
+--- a/src/pvf.c
++++ b/src/pvf.c
+@@ -72,7 +72,7 @@ pvf_open	(SF_PRIVATE *psf)
+ 
+ 	psf->container_close = pvf_close ;
+ 
+-	psf->blockwidth = psf->bytewidth * psf->sf.channels ;
++	psf->blockwidth = (sf_count_t) psf->bytewidth * psf->sf.channels ;
+ 
+ 	switch (subformat)
+ 	{	case SF_FORMAT_PCM_S8 :	/* 8-bit linear PCM. */
+@@ -179,7 +179,7 @@ pvf_read_header (SF_PRIVATE *psf)
+ 	psf->endian = SF_ENDIAN_BIG ;
+ 
+ 	psf->datalength = psf->filelength - psf->dataoffset ;
+-	psf->blockwidth = psf->sf.channels * psf->bytewidth ;
++	psf->blockwidth = (sf_count_t) psf->sf.channels * psf->bytewidth ;
+ 
+ 	if (! psf->sf.frames && psf->blockwidth)
+ 		psf->sf.frames = (psf->filelength - psf->dataoffset) / psf->blockwidth ;
+diff --git a/src/raw.c b/src/raw.c
+index c8fcbfde2..c2ea5cafa 100644
+--- a/src/raw.c
++++ b/src/raw.c
+@@ -40,7 +40,7 @@ raw_open	(SF_PRIVATE *psf)
+ 	else if (CPU_IS_LITTLE_ENDIAN && (psf->endian == 0 || psf->endian == SF_ENDIAN_CPU))
+ 		psf->endian = SF_ENDIAN_LITTLE ;
+ 
+-	psf->blockwidth = psf->bytewidth * psf->sf.channels ;
++	psf->blockwidth = (sf_count_t) psf->bytewidth * psf->sf.channels ;
+ 	psf->dataoffset = 0 ;
+ 	psf->datalength = psf->filelength ;
+ 
+diff --git a/src/rf64.c b/src/rf64.c
+index c60399fb3..7a731a7c0 100644
+--- a/src/rf64.c
++++ b/src/rf64.c
+@@ -116,7 +116,7 @@ rf64_open (SF_PRIVATE *psf)
+ 	{	if (psf->is_pipe)
+ 			return SFE_NO_PIPE_WRITE ;
+ 
+-		psf->blockwidth = psf->bytewidth * psf->sf.channels ;
++		psf->blockwidth = (sf_count_t) psf->bytewidth * psf->sf.channels ;
+ 
+ 		if ((error = rf64_write_header (psf, SF_FALSE)))
+ 			return error ;
+@@ -655,7 +655,7 @@ rf64_write_header (SF_PRIVATE *psf, int calc_length)
+ 			psf->datalength -= psf->filelength - psf->dataend ;
+ 
+ 		if (psf->bytewidth > 0)
+-			psf->sf.frames = psf->datalength / (psf->bytewidth * psf->sf.channels) ;
++			psf->sf.frames = psf->datalength / ((sf_count_t) psf->bytewidth * psf->sf.channels) ;
+ 		} ;
+ 
+ 	/* Reset the current header length to zero. */
+diff --git a/src/sd2.c b/src/sd2.c
+index f5ef9de20..b503dd328 100644
+--- a/src/sd2.c
++++ b/src/sd2.c
+@@ -143,7 +143,7 @@ sd2_open (SF_PRIVATE *psf)
+ 
+ 	psf->container_close = sd2_close ;
+ 
+-	psf->blockwidth = psf->bytewidth * psf->sf.channels ;
++	psf->blockwidth = (sf_count_t) psf->bytewidth * psf->sf.channels ;
+ 
+ 	switch (subformat)
+ 	{	case SF_FORMAT_PCM_S8 :	/* 8-bit linear PCM. */
+diff --git a/src/svx.c b/src/svx.c
+index 342b00629..8ac73e481 100644
+--- a/src/svx.c
++++ b/src/svx.c
+@@ -88,7 +88,7 @@ svx_open	(SF_PRIVATE *psf)
+ 
+ 		psf->endian = SF_ENDIAN_BIG ;			/* All SVX files are big endian. */
+ 
+-		psf->blockwidth = psf->sf.channels * psf->bytewidth ;
++		psf->blockwidth = (sf_count_t) psf->sf.channels * psf->bytewidth ;
+ 		if (psf->blockwidth)
+ 			psf->sf.frames = psf->datalength / psf->blockwidth ;
+ 
+@@ -355,7 +355,7 @@ svx_write_header (SF_PRIVATE *psf, int calc_length)
+ 		if (psf->dataend)
+ 			psf->datalength -= psf->filelength - psf->dataend ;
+ 
+-		psf->sf.frames = psf->datalength / (psf->bytewidth * psf->sf.channels) ;
++		psf->sf.frames = psf->datalength / ((sf_count_t) psf->bytewidth * psf->sf.channels) ;
+ 		} ;
+ 
+ 	psf->header.ptr [0] = 0 ;
+diff --git a/src/voc.c b/src/voc.c
+index 0c3288745..c2a72605d 100644
+--- a/src/voc.c
++++ b/src/voc.c
+@@ -126,7 +126,7 @@ voc_open	(SF_PRIVATE *psf)
+ 		psf->write_header = voc_write_header ;
+ 		} ;
+ 
+-	psf->blockwidth = psf->bytewidth * psf->sf.channels ;
++	psf->blockwidth = (sf_count_t) psf->bytewidth * psf->sf.channels ;
+ 
+ 	psf->container_close = voc_close ;
+ 
+@@ -431,7 +431,7 @@ voc_write_header (SF_PRIVATE *psf, int calc_length)
+ 		if (psf->dataend)
+ 			psf->datalength -= psf->filelength - psf->dataend ;
+ 
+-		psf->sf.frames = psf->datalength / (psf->bytewidth * psf->sf.channels) ;
++		psf->sf.frames = psf->datalength / ((sf_count_t) psf->bytewidth * psf->sf.channels) ;
+ 		} ;
+ 
+ 	subformat = SF_CODEC (psf->sf.format) ;
+diff --git a/src/w64.c b/src/w64.c
+index 70b328f2e..392b473ed 100644
+--- a/src/w64.c
++++ b/src/w64.c
+@@ -145,7 +145,7 @@ w64_open	(SF_PRIVATE *psf)
+ 
+ 		psf->endian = SF_ENDIAN_LITTLE ;		/* All W64 files are little endian. */
+ 
+-		psf->blockwidth = psf->bytewidth * psf->sf.channels ;
++		psf->blockwidth = (sf_count_t) psf->bytewidth * psf->sf.channels ;
+ 
+ 		if (subformat == SF_FORMAT_IMA_ADPCM || subformat == SF_FORMAT_MS_ADPCM)
+ 		{	blockalign = wavlike_srate2blocksize (psf->sf.samplerate * psf->sf.channels) ;
+@@ -451,7 +451,7 @@ w64_write_header (SF_PRIVATE *psf, int calc_length)
+ 			psf->datalength -= psf->filelength - psf->dataend ;
+ 
+ 		if (psf->bytewidth)
+-			psf->sf.frames = psf->datalength / (psf->bytewidth * psf->sf.channels) ;
++			psf->sf.frames = psf->datalength / ((sf_count_t) psf->bytewidth * psf->sf.channels) ;
+ 		} ;
+ 
+ 	/* Reset the current header length to zero. */
+diff --git a/src/wav.c b/src/wav.c
+index 83ba65ae0..45ef28be6 100644
+--- a/src/wav.c
++++ b/src/wav.c
+@@ -191,7 +191,7 @@ wav_open	(SF_PRIVATE *psf)
+ 		if (format != SF_FORMAT_WAV && format != SF_FORMAT_WAVEX)
+ 			return	SFE_BAD_OPEN_FORMAT ;
+ 
+-		psf->blockwidth = psf->bytewidth * psf->sf.channels ;
++		psf->blockwidth = (sf_count_t) psf->bytewidth * psf->sf.channels ;
+ 
+ 		/* RIFF WAVs are little-endian, RIFX WAVs are big-endian, default to little */
+ 		psf->endian = SF_ENDIAN (psf->sf.format) ;
+diff --git a/src/wavlike.c b/src/wavlike.c
+index 1fb8f9263..9cbf9c98e 100644
+--- a/src/wavlike.c
++++ b/src/wavlike.c
+@@ -559,14 +559,14 @@ wavlike_analyze (SF_PRIVATE *psf)
+ 			psf_log_printf (psf, "wavlike_analyze : found format : 0x%X\n", format) ;
+ 			psf->sf.format = (psf->sf.format & ~SF_FORMAT_SUBMASK) + format ;
+ 			psf->bytewidth = 4 ;
+-			psf->blockwidth = psf->sf.channels * psf->bytewidth ;
++			psf->blockwidth = (sf_count_t) psf->sf.channels * psf->bytewidth ;
+ 			break ;
+ 
+ 		case SF_FORMAT_PCM_24 :
+ 			psf_log_printf (psf, "wavlike_analyze : found format : 0x%X\n", format) ;
+ 			psf->sf.format = (psf->sf.format & ~SF_FORMAT_SUBMASK) + format ;
+ 			psf->bytewidth = 3 ;
+-			psf->blockwidth = psf->sf.channels * psf->bytewidth ;
++			psf->blockwidth = (sf_count_t) psf->sf.channels * psf->bytewidth ;
+ 			break ;
+ 
+ 		default :
+diff --git a/src/wve.c b/src/wve.c
+index 4b9fc8aa7..2fbc91807 100644
+--- a/src/wve.c
++++ b/src/wve.c
+@@ -75,7 +75,7 @@ wve_open (SF_PRIVATE *psf)
+ 		psf->write_header = wve_write_header ;
+ 		} ;
+ 
+-	psf->blockwidth = psf->bytewidth * psf->sf.channels ;
++	psf->blockwidth = (sf_count_t) psf->bytewidth * psf->sf.channels ;
+ 
+ 	psf->container_close = wve_close ;
+ 
+@@ -164,7 +164,7 @@ wve_write_header (SF_PRIVATE *psf, int calc_length)
+ 		if (psf->dataend)
+ 			psf->datalength -= psf->filelength - psf->dataend ;
+ 
+-		psf->sf.frames = psf->datalength / (psf->bytewidth * psf->sf.channels) ;
++		psf->sf.frames = psf->datalength / ((sf_count_t) psf->bytewidth * psf->sf.channels) ;
+ 		} ;
+ 
+ 	/* Reset the current header length to zero. */
+diff --git a/src/xi.c b/src/xi.c
+index e8169471e..ee254d5e9 100644
+--- a/src/xi.c
++++ b/src/xi.c
+@@ -110,7 +110,7 @@ xi_open	(SF_PRIVATE *psf)
+ 
+ 	psf->sf.seekable = SF_FALSE ;
+ 
+-	psf->blockwidth = psf->bytewidth * psf->sf.channels ;
++	psf->blockwidth = (sf_count_t) psf->bytewidth * psf->sf.channels ;
+ 
+ 	switch (subformat)
+ 	{	case SF_FORMAT_DPCM_8 :		/* 8-bit differential PCM. */
+@@ -161,7 +161,7 @@ dpcm_init (SF_PRIVATE *psf)
+ {	if (psf->bytewidth == 0 || psf->sf.channels == 0)
+ 		return SFE_INTERNAL ;
+ 
+-	psf->blockwidth = psf->bytewidth * psf->sf.channels ;
++	psf->blockwidth = (sf_count_t) psf->bytewidth * psf->sf.channels ;
+ 
+ 	if (psf->file.mode == SFM_READ || psf->file.mode == SFM_RDWR)
+ 	{	switch (psf->bytewidth)
+@@ -476,7 +476,7 @@ xi_read_header (SF_PRIVATE *psf)
+ 	psf->sf.channels = 1 ; /* Always mono */
+ 	psf->sf.samplerate = 44100 ; /* Always */
+ 
+-	psf->blockwidth = psf->sf.channels * psf->bytewidth ;
++	psf->blockwidth = (sf_count_t) psf->sf.channels * psf->bytewidth ;
+ 
+ 	if (! psf->sf.frames && psf->blockwidth)
+ 		psf->sf.frames = (psf->filelength - psf->dataoffset) / psf->blockwidth ;

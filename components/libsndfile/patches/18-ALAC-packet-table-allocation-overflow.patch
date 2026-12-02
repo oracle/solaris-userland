@@ -1,0 +1,30 @@
+From upstream:
+https://github.com/libsndfile/libsndfile/commit/b9103bd48b6c8fb517ae737fe3baee0c718b804c
+
+From b9103bd48b6c8fb517ae737fe3baee0c718b804c Mon Sep 17 00:00:00 2001
+From: zuohsh <zuohongsheng@kylinos.cn>
+Date: Wed, 15 Jul 2026 18:46:03 +0800
+Subject: [PATCH] alac: fix pakt_size + 4 overflow in alac_pakt_read_decode.
+
+The pakt_size value is derived from chunk_info.datalen, which is read
+directly from the file chunk without any validation. In the vulnerable
+function, an addition (e.g., pakt_size + 5) is performed
+before memory allocation. When pakt_size is close to UINT32_MAX, this
+addition wraps around.
+---
+ src/alac.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/src/alac.c b/src/alac.c
+index 33d0a2202..55a57c026 100644
+--- a/src/alac.c
++++ b/src/alac.c
+@@ -823,6 +823,8 @@ alac_pakt_read_decode (SF_PRIVATE * psf, uint32_t UNUSED (pakt_offset))
+ 	psf->get_chunk_size (psf, chunk_iterator, &chunk_info) ;
+ 
+ 	pakt_size = chunk_info.datalen ;
++	if (pakt_size > UINT32_MAX-5 )
++		return NULL;
+ 	chunk_info.data = pakt_data = malloc (pakt_size + 5) ;
+ 	if (!chunk_info.data)
+ 		return NULL ;

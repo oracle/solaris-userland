@@ -1,0 +1,348 @@
+From upstream:
+https://github.com/libsndfile/libsndfile/commit/45ec024110c457d75339fc9f17c92e2335bc3bdb
+
+From 45ec024110c457d75339fc9f17c92e2335bc3bdb Mon Sep 17 00:00:00 2001
+From: Flavio Toffalini <flavio87@gmail.com>
+Date: Mon, 26 Oct 2026 10:02:08 +0000
+Subject: [PATCH] chunk: Match chunk ids by id_size, not strlen
+
+sndfile.h says chunks match "if (chunk_info->id) matches the first
+(chunk_info->id_size) bytes of a chunk", but sf_get_chunk_iterator()
+and sf_set_chunk() pass id straight on as a C string - snprintf("%s"),
+strlen(), hash_of_str() in chunk.c - and never read id_size.
+
+So an id that is not NUL terminated within its id_size bytes is
+silently not found, and the string functions read past id[64] into
+id_size and the fields that follow it.
+
+Copy the id bounded by id_size and by the array, NUL terminated, at
+both entry points. An id that is NUL terminated with id_size equal to
+strlen(id), which is how every in-tree caller writes it, behaves
+exactly as before.
+
+Some cases do change:
+
+  - An id_size shorter than the terminated id now truncates the
+    match, which is what the header describes.
+
+  - An id_size of zero cannot be taken to mean an empty id. Nothing
+    read id_size before, so callers were free to leave it at zero and
+    pass a NUL terminated id, and they have to keep working. Fall
+    back to the terminated length, found with memchr so the scan
+    stays inside the array.
+
+  - sf_set_chunk() refuses an id shorter than four bytes with
+    SFE_BAD_CHUNK_MARKER. Every container that supports it has a
+    four byte marker, and WAV, AIFF and RF64 stop parsing at one
+    holding NUL bytes, so such a file would not read back.
+
+The four unions in chunk.c that turn a short id into a marker are
+filled with snprintf(), which leaves the bytes after the terminator
+holding stack garbage. Clear them first.
+
+Extend chunk_test with an id that is not NUL terminated, an id_size
+of zero on both the lookup and the write path, a refused write at
+id_size 2, and an id matching no chunk.
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Arn4YaWtcQBDsQuJtyBmFP
+---
+ src/chunk.c        |   9 +++
+ src/sndfile.c      |  57 ++++++++++++++++-
+ tests/chunk_test.c | 153 +++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 217 insertions(+), 2 deletions(-)
+
+diff --git a/src/chunk.c b/src/chunk.c
+index d8daf0402..0110098cb 100644
+--- a/src/chunk.c
++++ b/src/chunk.c
+@@ -66,6 +66,8 @@ psf_get_chunk_iterator (SF_PRIVATE * psf, const char * marker_str)
+ 			char str [5] ;
+ 		} u ;
+ 
++		/* snprintf () stops at the terminator, so clear the rest first. */
++		u.marker = 0 ;
+ 		snprintf (u.str, sizeof (u.str), "%s", marker_str) ;
+ 
+ 		marker_len = strlen (marker_str) ;
+@@ -165,6 +167,8 @@ psf_find_read_chunk_str (const READ_CHUNKS * pchk, const char * marker_str)
+ 		char str [5] ;
+ 	} u ;
+ 
++	/* snprintf () stops at the terminator, so clear the rest first. */
++	u.marker = 0 ;
+ 	snprintf (u.str, sizeof (u.str), "%s", marker_str) ;
+ 
+ 	hash = strlen (marker_str) > 4 ? hash_of_str (marker_str) : u.marker ;
+@@ -204,6 +208,9 @@ psf_store_read_chunk_str (READ_CHUNKS * pchk, const char * marker_str, sf_count_
+ 	size_t marker_len ;
+ 
+ 	memset (&rchunk, 0, sizeof (rchunk)) ;
++
++	/* snprintf () stops at the terminator, so clear the rest first. */
++	u.marker = 0 ;
+ 	snprintf (u.str, sizeof (u.str), "%s", marker_str) ;
+ 
+ 	marker_len = strlen (marker_str) ;
+@@ -253,6 +260,8 @@ psf_save_write_chunk (WRITE_CHUNKS * pchk, const SF_CHUNK_INFO * chunk_info)
+ 	len = chunk_info->datalen ;
+ 	while (len & 3) len ++ ;
+ 
++	/* snprintf () stops at the terminator, so clear the rest first. */
++	u.marker = 0 ;
+ 	snprintf (u.str, sizeof (u.str), "%.4s", chunk_info->id) ;
+ 
+ 	pchk->chunks [pchk->used].hash = strlen (chunk_info->id) > 4 ? hash_of_str (chunk_info->id) : u.marker ;
+diff --git a/src/sndfile.c b/src/sndfile.c
+index ca4f05866..f7a68a6f0 100644
+--- a/src/sndfile.c
++++ b/src/sndfile.c
+@@ -3377,6 +3377,36 @@ error_exit :
+ ** It doesn't work for W64 because W64 uses weird GUID style chunk markers.
+ */
+ 
++/*
++**	The id in SF_CHUNK_INFO is id_size bytes and need not be NUL terminated,
++**	but chunk.c handles ids as C strings. Copy the id into dest, bounded by
++**	id_size, by the id array and by dest_size, and NUL terminate it.
++**
++**	An id_size of zero means the caller never filled it in. Nothing read
++**	id_size before, so those callers passed a NUL terminated id and have to
++**	keep working: fall back to the terminated length. memchr () keeps the
++**	scan inside the array.
++*/
++
++static void
++copy_chunk_id (char * dest, size_t dest_size, const SF_CHUNK_INFO * chunk_info)
++{	size_t len = chunk_info->id_size ;
++
++	if (len == 0)
++	{	const char * nul = memchr (chunk_info->id, 0, sizeof (chunk_info->id)) ;
++
++		len = nul != NULL ? (size_t) (nul - chunk_info->id) : sizeof (chunk_info->id) ;
++		} ;
++
++	if (len > sizeof (chunk_info->id))
++		len = sizeof (chunk_info->id) ;
++	if (len > dest_size - 1)
++		len = dest_size - 1 ;
++
++	memcpy (dest, chunk_info->id, len) ;
++	dest [len] = 0 ;
++} /* copy_chunk_id */
++
+ int
+ sf_set_chunk (SNDFILE * sndfile, const SF_CHUNK_INFO * chunk_info)
+ {	SF_PRIVATE 	*psf ;
+@@ -3387,7 +3417,25 @@ sf_set_chunk (SNDFILE * sndfile, const SF_CHUNK_INFO * chunk_info)
+ 		return SFE_BAD_CHUNK_PTR ;
+ 
+ 	if (psf->set_chunk)
+-		return psf->set_chunk (psf, chunk_info) ;
++	{	SF_CHUNK_INFO info = *chunk_info ;
++
++		/*
++		**	psf_save_write_chunk () needs the terminator inside the array, so
++		**	an id of the full 64 bytes loses its last byte here. Only the
++		**	first four reach the file.
++		*/
++		copy_chunk_id (info.id, sizeof (info.id), chunk_info) ;
++
++		/*
++		**	Every container that gets here has a four byte chunk marker. A
++		**	shorter id is written NUL padded, and the parsers stop dead at a
++		**	marker like that, so the file would not read back.
++		*/
++		if (strlen (info.id) < 4)
++			return SFE_BAD_CHUNK_MARKER ;
++
++		return psf->set_chunk (psf, &info) ;
++		} ;
+ 
+ 	return SFE_BAD_CHUNK_FORMAT ;
+ } /* sf_set_chunk */
+@@ -3399,7 +3447,12 @@ sf_get_chunk_iterator (SNDFILE * sndfile, const SF_CHUNK_INFO * chunk_info)
+ 	VALIDATE_SNDFILE_AND_ASSIGN_PSF (sndfile, psf, 1) ;
+ 
+ 	if (chunk_info)
+-		return psf_get_chunk_iterator (psf, chunk_info->id) ;
++	{	char id [sizeof (chunk_info->id) + 1] ;
++
++		/* Match the first id_size bytes of id (sndfile.h). */
++		copy_chunk_id (id, sizeof (id), chunk_info) ;
++		return psf_get_chunk_iterator (psf, id) ;
++		} ;
+ 
+ 	return psf_get_chunk_iterator (psf, NULL) ;
+ } /* sf_get_chunk_iterator */
+diff --git a/tests/chunk_test.c b/tests/chunk_test.c
+index 0e358e811..0902cd689 100644
+--- a/tests/chunk_test.c
++++ b/tests/chunk_test.c
+@@ -298,6 +298,157 @@ multichunk_test_helper (const char *filename, int format, const char * testdata
+ } /* multichunk_test_helper */
+ 
+ 
++/*
++**	sndfile.h : "Chunks are matching, if (chunk_info->id) matches the first
++**	(chunk_info->id_size) bytes of a chunk". Check that an id which is not
++**	NUL terminated within its id_size bytes is found, and that an id_size
++**	left at zero still behaves as it did when the id was read as a C string.
++*/
++
++static void
++chunk_id_test_helper (const char *filename, int format)
++{	SNDFILE			*file ;
++	SF_INFO			sfinfo ;
++	SF_CHUNK_INFO	chunk_info ;
++	SF_CHUNK_ITERATOR * iterator ;
++	int				err, allow_fd ;
++
++	switch (format & SF_FORMAT_SUBMASK)
++	{	case SF_FORMAT_ALAC_16 :
++			allow_fd = SF_FALSE ;
++			break ;
++		default :
++			allow_fd = SF_TRUE ;
++			break ;
++		} ;
++
++	sfinfo.samplerate	= 44100 ;
++	sfinfo.channels		= 1 ;
++	sfinfo.frames		= 0 ;
++	sfinfo.format		= format ;
++
++	file = test_open_file_or_die (filename, SFM_WRITE, &sfinfo, allow_fd, __LINE__) ;
++
++	memset (&chunk_info, 0, sizeof (chunk_info)) ;
++	snprintf (chunk_info.id, sizeof (chunk_info.id), "abcd") ;
++	chunk_info.id_size = 4 ;
++	chunk_info.data = strdup ("first") ;
++	chunk_info.datalen = (unsigned int) strlen (chunk_info.data) ;
++
++	err = sf_set_chunk (file, &chunk_info) ;
++	exit_if_true (
++		err != SF_ERR_NO_ERROR,
++		"\n\nLine %d : sf_set_chunk returned : %s\n\n", __LINE__, sf_error_number (err)
++		) ;
++	free (chunk_info.data) ;
++
++	/* The same, with id_size left at zero. */
++	memset (&chunk_info, 0, sizeof (chunk_info)) ;
++	snprintf (chunk_info.id, sizeof (chunk_info.id), "efgh") ;
++	chunk_info.data = strdup ("second") ;
++	chunk_info.datalen = (unsigned int) strlen (chunk_info.data) ;
++
++	err = sf_set_chunk (file, &chunk_info) ;
++	exit_if_true (
++		err != SF_ERR_NO_ERROR,
++		"\n\nLine %d : sf_set_chunk returned : %s\n\n", __LINE__, sf_error_number (err)
++		) ;
++	free (chunk_info.data) ;
++
++	/* An id_size of less than four leaves no room for a chunk marker, so the
++	** chunk has to be refused rather than written NUL padded.
++	*/
++	memset (&chunk_info, 0, sizeof (chunk_info)) ;
++	snprintf (chunk_info.id, sizeof (chunk_info.id), "ijkl") ;
++	chunk_info.id_size = 2 ;
++	chunk_info.data = strdup ("third") ;
++	chunk_info.datalen = (unsigned int) strlen (chunk_info.data) ;
++
++	err = sf_set_chunk (file, &chunk_info) ;
++	exit_if_true (
++		err == SF_ERR_NO_ERROR,
++		"\n\nLine %d : sf_set_chunk with id_size 2 should have failed.\n\n", __LINE__
++		) ;
++	free (chunk_info.data) ;
++
++	sf_close (file) ;
++
++	file = test_open_file_or_die (filename, SFM_READ, &sfinfo, allow_fd, __LINE__) ;
++
++	/* A NUL terminated id with id_size set, which has always worked. */
++	memset (&chunk_info, 0, sizeof (chunk_info)) ;
++	snprintf (chunk_info.id, sizeof (chunk_info.id), "abcd") ;
++	chunk_info.id_size = 4 ;
++
++	iterator = sf_get_chunk_iterator (file, &chunk_info) ;
++	exit_if_true (
++		iterator == NULL,
++		"\n\nLine %d : chunk 'abcd' not found.\n\n", __LINE__
++		) ;
++
++	/* The first id_size bytes match, but the id is not NUL terminated. */
++	memset (&chunk_info, 0, sizeof (chunk_info)) ;
++	memset (chunk_info.id, 'X', sizeof (chunk_info.id)) ;
++	memcpy (chunk_info.id, "abcd", 4) ;
++	chunk_info.id_size = 4 ;
++
++	iterator = sf_get_chunk_iterator (file, &chunk_info) ;
++	exit_if_true (
++		iterator == NULL,
++		"\n\nLine %d : chunk 'abcd' not found with an id that is not NUL terminated.\n\n", __LINE__
++		) ;
++
++	/* A NUL terminated id with id_size left at zero. */
++	memset (&chunk_info, 0, sizeof (chunk_info)) ;
++	snprintf (chunk_info.id, sizeof (chunk_info.id), "abcd") ;
++
++	iterator = sf_get_chunk_iterator (file, &chunk_info) ;
++	exit_if_true (
++		iterator == NULL,
++		"\n\nLine %d : chunk 'abcd' not found with id_size zero.\n\n", __LINE__
++		) ;
++
++	/* The chunk written with id_size zero kept its id. */
++	memset (&chunk_info, 0, sizeof (chunk_info)) ;
++	snprintf (chunk_info.id, sizeof (chunk_info.id), "efgh") ;
++	chunk_info.id_size = 4 ;
++
++	iterator = sf_get_chunk_iterator (file, &chunk_info) ;
++	exit_if_true (
++		iterator == NULL,
++		"\n\nLine %d : chunk 'efgh', written with id_size zero, not found.\n\n", __LINE__
++		) ;
++
++	/* The refused id_size 2 chunk is not in the file. Reaching here at all
++	** means the file re-opened, which is the point: a NUL padded marker
++	** stops the parser and the audio after it is never found.
++	*/
++	memset (&chunk_info, 0, sizeof (chunk_info)) ;
++	snprintf (chunk_info.id, sizeof (chunk_info.id), "ijkl") ;
++	chunk_info.id_size = 2 ;
++
++	iterator = sf_get_chunk_iterator (file, &chunk_info) ;
++	exit_if_true (
++		iterator != NULL,
++		"\n\nLine %d : chunk 'ij' was refused on write, but was found.\n\n", __LINE__
++		) ;
++
++	/* An id that does not match any chunk still finds nothing. */
++	memset (&chunk_info, 0, sizeof (chunk_info)) ;
++	snprintf (chunk_info.id, sizeof (chunk_info.id), "nope") ;
++	chunk_info.id_size = 4 ;
++
++	iterator = sf_get_chunk_iterator (file, &chunk_info) ;
++	exit_if_true (
++		iterator != NULL,
++		"\n\nLine %d : chunk 'nope' was never written, but was found.\n\n", __LINE__
++		) ;
++
++	sf_close (file) ;
++	unlink (filename) ;
++} /* chunk_id_test_helper */
++
++
+ static void
+ chunk_test (const char *filename, int format)
+ {	const char*		testdata [] =
+@@ -311,6 +462,8 @@ chunk_test (const char *filename, int format)
+ 
+ 	multichunk_test_helper (filename, format, testdata, ARRAY_LEN (testdata)) ;
+ 
++	chunk_id_test_helper (filename, format) ;
++
+ 	puts ("ok") ;
+ } /* chunk_test */
+ 

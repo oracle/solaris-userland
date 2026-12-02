@@ -1,0 +1,56 @@
+From upstream:
+https://github.com/libsndfile/libsndfile/commit/52cd96fc5046f21061028a4f7a83590c3c510f03
+
+From 52cd96fc5046f21061028a4f7a83590c3c510f03 Mon Sep 17 00:00:00 2001
+From: Saddam <saddamr3e@gmail.com>
+Date: Tue, 7 Jul 2026 18:34:13 +0530
+Subject: [PATCH] cast to unsigned char before ctype calls on untrusted bytes
+
+---
+ src/id3.c          | 4 ++--
+ src/ogg_vcomment.c | 2 +-
+ src/sndfile.c      | 2 +-
+ 3 files changed, 4 insertions(+), 4 deletions(-)
+
+diff --git a/src/id3.c b/src/id3.c
+index 1516ee316..9cc0887d6 100644
+--- a/src/id3.c
++++ b/src/id3.c
+@@ -119,9 +119,9 @@ id3_process_v2_genre (const char *genre)
+ 	** We'll just convert the simple case here, strings of the format "(nnn)".
+ 	*/
+ 	ptr = genre ;
+-	if (ptr [0] == '(' && (c = *++ ptr) && isdigit (c))
++	if (ptr [0] == '(' && (c = *++ ptr) && isdigit ((unsigned char) c))
+ 	{	num = c - '0' ;
+-		while ((c == *++ ptr) && isdigit (c))
++		while ((c == *++ ptr) && isdigit ((unsigned char) c))
+ 			num = num * 10 + (c - '0') ;
+ 		if (c == ')' && (c = *++ ptr) == '\0' && num < 256)
+ 			if ((ptr = id3_lookup_v1_genre (num)))
+diff --git a/src/ogg_vcomment.c b/src/ogg_vcomment.c
+index e7c41146f..5a0ff8e55 100644
+--- a/src/ogg_vcomment.c
++++ b/src/ogg_vcomment.c
+@@ -160,7 +160,7 @@ vorbiscomment_read_tags (SF_PRIVATE *psf, ogg_packet *packet, vorbiscomment_iden
+ 		for (c = tag ; *c ; c++)
+ 		{	if (*c == '=')
+ 				break ;
+-			*c = toupper (*c) ;
++			*c = toupper ((unsigned char) *c) ;
+ 			} ;
+ 		if (!c)
+ 		{	psf_log_printf (psf, "Malformed Vorbis comment, no '=' found.\n") ;
+diff --git a/src/sndfile.c b/src/sndfile.c
+index 020e0987e..cb2c3e858 100644
+--- a/src/sndfile.c
++++ b/src/sndfile.c
+@@ -2720,7 +2720,7 @@ format_from_extension (SF_PRIVATE *psf)
+ 	/* Convert everything in the buffer to lower case. */
+ 	cptr = buffer ;
+ 	while (*cptr)
+-	{	*cptr = tolower (*cptr) ;
++	{	*cptr = tolower ((unsigned char) *cptr) ;
+ 		cptr ++ ;
+ 		} ;
+ 

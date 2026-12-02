@@ -1,0 +1,214 @@
+From upstream:
+https://github.com/libsndfile/libsndfile/commit/8c461c9811a7b7462b205e04c6bb503984b0e050
+
+From 8c461c9811a7b7462b205e04c6bb503984b0e050 Mon Sep 17 00:00:00 2001
+From: Saddam <saddamr3e@gmail.com>
+Date: Tue, 20 Oct 2026 19:43:46 +0530
+Subject: [PATCH] ulaw, alaw: Clip float samples before table lookup
+
+f2ulaw_array(), d2ulaw_array(), f2alaw_array() and d2alaw_array()
+use psf_lrint(f) (normfact * sample) directly as an index into
+ulaw_encode [8193] / alaw_encode [2049]. A float or double sample
+outside [-1.0, 1.0] indexes past the end of the table, and a large
+value such as 1e6 reads far enough to crash.
+
+Clamp the index to the last table entry, which is the code the
+short and int writers already produce at full scale. Also give the
+float variants the same isfinite() check the double variants have.
+---
+ src/alaw.c        | 18 ++++++++++++------
+ src/ulaw.c        | 18 ++++++++++++------
+ tests/alaw_test.c | 45 +++++++++++++++++++++++++++++++++++++++++++++
+ tests/ulaw_test.c | 45 +++++++++++++++++++++++++++++++++++++++++++++
+ 4 files changed, 114 insertions(+), 12 deletions(-)
+
+diff --git a/src/alaw.c b/src/alaw.c
+index 4be642e59..fe658dd6b 100644
+--- a/src/alaw.c
++++ b/src/alaw.c
+@@ -339,22 +339,28 @@ i2alaw_array (const int *ptr, int count, unsigned char *buffer)
+ static inline void
+ f2alaw_array (const float *ptr, int count, unsigned char *buffer, float normfact)
+ {	for (int i = 0 ; i < count ; i++)
+-	{	if (ptr [i] >= 0)
+-			buffer [i] = alaw_encode [psf_lrintf (normfact * ptr [i])] ;
++	{	float x = normfact * ptr [i] ;
++
++		if (!isfinite (ptr [i]))
++			buffer [i] = 0 ;
++		else if (ptr [i] >= 0)
++			buffer [i] = alaw_encode [x < 2048 ? psf_lrintf (x) : 2048] ;
+ 		else
+-			buffer [i] = 0x7F & alaw_encode [- psf_lrintf (normfact * ptr [i])] ;
++			buffer [i] = 0x7F & alaw_encode [x > -2048 ? - psf_lrintf (x) : 2048] ;
+ 		} ;
+ } /* f2alaw_array */
+ 
+ static inline void
+ d2alaw_array (const double *ptr, int count, unsigned char *buffer, double normfact)
+ {	for (int i = 0 ; i < count ; i++)
+-	{	if (!isfinite (ptr [i]))
++	{	double x = normfact * ptr [i] ;
++
++		if (!isfinite (ptr [i]))
+ 			buffer [i] = 0 ;
+ 		else if (ptr [i] >= 0)
+-			buffer [i] = alaw_encode [psf_lrint (normfact * ptr [i])] ;
++			buffer [i] = alaw_encode [x < 2048 ? psf_lrint (x) : 2048] ;
+ 		else
+-			buffer [i] = 0x7F & alaw_encode [- psf_lrint (normfact * ptr [i])] ;
++			buffer [i] = 0x7F & alaw_encode [x > -2048 ? - psf_lrint (x) : 2048] ;
+ 		} ;
+ } /* d2alaw_array */
+ 
+diff --git a/src/ulaw.c b/src/ulaw.c
+index ed2f8ff05..2c701a48f 100644
+--- a/src/ulaw.c
++++ b/src/ulaw.c
+@@ -840,22 +840,28 @@ i2ulaw_array (const int *ptr, int count, unsigned char *buffer)
+ static inline void
+ f2ulaw_array (const float *ptr, int count, unsigned char *buffer, float normfact)
+ {	for (int i = 0 ; i < count ; i++)
+-	{	if (ptr [i] >= 0)
+-			buffer [i] = ulaw_encode [psf_lrintf (normfact * ptr [i])] ;
++	{	float x = normfact * ptr [i] ;
++
++		if (!isfinite (ptr [i]))
++			buffer [i] = 0 ;
++		else if (ptr [i] >= 0)
++			buffer [i] = ulaw_encode [x < 8192 ? psf_lrintf (x) : 8192] ;
+ 		else
+-			buffer [i] = 0x7F & ulaw_encode [- psf_lrintf (normfact * ptr [i])] ;
++			buffer [i] = 0x7F & ulaw_encode [x > -8192 ? - psf_lrintf (x) : 8192] ;
+ 		} ;
+ } /* f2ulaw_array */
+ 
+ static inline void
+ d2ulaw_array (const double *ptr, int count, unsigned char *buffer, double normfact)
+ {	for (int i = 0 ; i < count ; i++)
+-	{	if (!isfinite (ptr [i]))
++	{	double x = normfact * ptr [i] ;
++
++		if (!isfinite (ptr [i]))
+ 			buffer [i] = 0 ;
+ 		else if (ptr [i] >= 0)
+-			buffer [i] = ulaw_encode [psf_lrint (normfact * ptr [i])] ;
++			buffer [i] = ulaw_encode [x < 8192 ? psf_lrint (x) : 8192] ;
+ 		else
+-			buffer [i] = 0x7F & ulaw_encode [- psf_lrint (normfact * ptr [i])] ;
++			buffer [i] = 0x7F & ulaw_encode [x > -8192 ? - psf_lrint (x) : 8192] ;
+ 		} ;
+ } /* d2ulaw_array */
+ 
+diff --git a/tests/alaw_test.c b/tests/alaw_test.c
+index 3605ef0db..e22f0d627 100644
+--- a/tests/alaw_test.c
++++ b/tests/alaw_test.c
+@@ -144,6 +144,51 @@ main (void)
+ 
+ 	puts ("ok") ;
+ 
++	print_test_name ("alaw_test", "float clipping") ;
++
++	/* Float and double samples outside [-1.0, 1.0] must be clipped to
++	** full scale rather than indexing past the end of the encode table.
++	*/
++
++	{	static const float	fdata [4] = { 1.5f, -1.5f, 1.0e6f, -1.0e6f } ;
++		static const double	ddata [4] = { 1.5, -1.5, 1.0e6, -1.0e6 } ;
++
++		if (! (file = sf_open (filename, SFM_WRITE, &sfinfo)))
++		{	printf ("sf_open_write failed with error : ") ;
++			puts (sf_strerror (NULL)) ;
++			exit (1) ;
++			} ;
++
++		sf_write_float (file, fdata, ARRAY_LEN (fdata)) ;
++		sf_write_double (file, ddata, ARRAY_LEN (ddata)) ;
++		sf_close (file) ;
++
++		if (! (file = sf_open (filename, SFM_READ, &sfinfo)))
++		{	printf ("sf_open_write failed with error : ") ;
++			puts (sf_strerror (NULL)) ;
++			exit (1) ;
++			} ;
++
++		if (sf_read_raw (file, alaw_buffer, 8) != 8)
++		{	printf ("sf_read_raw : ") ;
++			puts (sf_strerror (file)) ;
++			exit (1) ;
++			} ;
++
++		for (k = 0 ; k < 8 ; k++)
++		{	unsigned char expected = alaw_encode ((k & 1) ? -32768 : 32767) ;
++
++			if (alaw_buffer [k] != expected)
++			{	printf ("Clipping error : sample #%d (0x%02X should be 0x%02X)\n", k, alaw_buffer [k], expected) ;
++				exit (1) ;
++				} ;
++			} ;
++
++		sf_close (file) ;
++		} ;
++
++	puts ("ok") ;
++
+ 	unlink (filename) ;
+ 
+ 	return 0 ;
+diff --git a/tests/ulaw_test.c b/tests/ulaw_test.c
+index e9563775b..f273e05ef 100644
+--- a/tests/ulaw_test.c
++++ b/tests/ulaw_test.c
+@@ -145,6 +145,51 @@ main (void)
+ 
+ 	puts ("ok") ;
+ 
++	print_test_name ("ulaw_test", "float clipping") ;
++
++	/* Float and double samples outside [-1.0, 1.0] must be clipped to
++	** full scale rather than indexing past the end of the encode table.
++	*/
++
++	{	static const float	fdata [4] = { 1.5f, -1.5f, 1.0e6f, -1.0e6f } ;
++		static const double	ddata [4] = { 1.5, -1.5, 1.0e6, -1.0e6 } ;
++
++		if (! (file = sf_open (filename, SFM_WRITE, &sfinfo)))
++		{	printf ("sf_open_write failed with error : ") ;
++			puts (sf_strerror (NULL)) ;
++			exit (1) ;
++			} ;
++
++		sf_write_float (file, fdata, ARRAY_LEN (fdata)) ;
++		sf_write_double (file, ddata, ARRAY_LEN (ddata)) ;
++		sf_close (file) ;
++
++		if (! (file = sf_open (filename, SFM_READ, &sfinfo)))
++		{	printf ("sf_open_write failed with error : ") ;
++			puts (sf_strerror (NULL)) ;
++			exit (1) ;
++			} ;
++
++		if (sf_read_raw (file, ulaw_buffer, 8) != 8)
++		{	printf ("sf_read_raw : ") ;
++			puts (sf_strerror (file)) ;
++			exit (1) ;
++			} ;
++
++		for (k = 0 ; k < 8 ; k++)
++		{	unsigned char expected = ulaw_encode ((k & 1) ? -32768 : 32767) ;
++
++			if (ulaw_buffer [k] != expected)
++			{	printf ("Clipping error : sample #%d (0x%02X should be 0x%02X)\n", k, ulaw_buffer [k], expected) ;
++				exit (1) ;
++				} ;
++			} ;
++
++		sf_close (file) ;
++		} ;
++
++	puts ("ok") ;
++
+ 	unlink (filename) ;
+ 
+ 	return 0 ;
