@@ -163,20 +163,9 @@ malformed handshakes instead of trying to exchange application data afterwards.
            return;
        }
        break;
---- nss-3.125/nss/gtests/ssl_gtest/ssl_timers_unittest.cc
-+++ nss-3.125/nss/gtests/ssl_gtest/ssl_timers_unittest.cc
-@@ -314,7 +314,7 @@ auto filter =
-         MakeTlsFilter<TLSIthMessageSeqNumDropper>(client_, currMesSeqNum);
-     filter->EnableDecryption();
- 
--    Connect();
-+    ConnectWithDtlsTimers();
-     SendReceive();
-     Reset();
-   }
 --- nss-3.125/nss/gtests/ssl_gtest/tls_connect.cc
 +++ nss-3.125/nss/gtests/ssl_gtest/tls_connect.cc
-@@ -413,6 +413,34 @@ (server_->state() != TlsAgent::STATE_CON
+@@ -418,6 +418,34 @@ (server_->state() != TlsAgent::STATE_CON
                     5000);
  }
  

@@ -4,21 +4,21 @@ Should be sent to upstream.
 
 --- nspr-4.38.2/nspr/pr/src/pthreads/ptio.c
 +++ nspr-4.38.2/nspr/pr/src/pthreads/ptio.c
-@@ -73,7 +73,7 @@ typedef struct sendfilevec {
+@@ -71,7 +71,7 @@
  /*
   * extern ssize_t sendfilev(int, const struct sendfilevec *, int, size_t *);
   */
 -static ssize_t (*pt_solaris_sendfilev_fptr)() = NULL;
 +static ssize_t (*pt_solaris_sendfilev_fptr)(int, const struct sendfilevec *, int, size_t *) = NULL;
  
- #      define SOLARIS_SENDFILEV(a, b, c, d) \
-         (*pt_solaris_sendfilev_fptr)((a), (b), (c), (d))
-@@ -2369,7 +2369,7 @@ static void pt_solaris_sendfilev_init_ro
-     PR_LOG(_pr_io_lm, PR_LOG_DEBUG, ("dlopen(0) returns %p", handle));
-     close_it = PR_TRUE;
-   }
--  pt_solaris_sendfilev_fptr = (ssize_t(*)())dlsym(handle, "sendfilev");
-+  pt_solaris_sendfilev_fptr = (ssize_t(*)(int, const struct sendfilevec *, int, size_t *))dlsym(handle, "sendfilev");
-   PR_LOG(_pr_io_lm, PR_LOG_DEBUG,
-          ("dlsym(sendfilev) returns %p", pt_solaris_sendfilev_fptr));
+ #define SOLARIS_SENDFILEV(a, b, c, d) \
+     (*pt_solaris_sendfilev_fptr)((a), (b), (c), (d))
+@@ -2484,7 +2484,7 @@
+         PR_LOG(_pr_io_lm, PR_LOG_DEBUG, ("dlopen(0) returns %p", handle));
+         close_it = PR_TRUE;
+     }
+-    pt_solaris_sendfilev_fptr = (ssize_t (*)())dlsym(handle, "sendfilev");
++    pt_solaris_sendfilev_fptr = (ssize_t (*)(int, const struct sendfilevec *, int, size_t *))dlsym(handle, "sendfilev");
+     PR_LOG(_pr_io_lm, PR_LOG_DEBUG,
+            ("dlsym(sendfilev) returns %p", pt_solaris_sendfilev_fptr));
  

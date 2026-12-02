@@ -1,0 +1,144 @@
+Isolate the existing semaphore error tests from other test runs and users.
+The runners reserve a private per-run directory and pass complete semaphore
+names to both the parent and child through the environment. Preserve all API
+error assertions and clean up the child semaphore on successful completion.
+Solaris flattens semaphore paths, so a private directory alone is insufficient
+unless its unique name is also part of each semaphore name.
+
+This adaptation is specific to the NSPR 4.40 tests. Current upstream removed
+the IPC semaphore API and these tests in bug 2010800, commit
+483d9acede60070d7ab6e0b357a7fd96c7254a9f, so this patch cannot be submitted
+against current upstream.
+
+--- a/nspr/pr/tests/runtests.sh
++++ b/nspr/pr/tests/runtests.sh
+@@ -9,6 +9,13 @@
+   echo "usage: $0 <path-to-dist>"
+   exit 1
+ fi
++
++# Reserve a private namespace inherited by semaerr and semaerr1.
++NSPR_TEST_SEM_DIR=`mktemp -d "${TMPDIR:-/tmp}/nspr-semaerr.XXXXXXXX"` || exit 1
++trap 'rmdir "$NSPR_TEST_SEM_DIR"' 0
++export NSPR_TEST_NO_SUCH_SEM_NAME="$NSPR_TEST_SEM_DIR/nosuchsem"
++export NSPR_TEST_SEM_NAME1="$NSPR_TEST_SEM_DIR/foo"
++export NSPR_TEST_SEM_NAME2="$NSPR_TEST_SEM_DIR/bar"
+ 
+ cd $1/lib
+ ABS_LIB=$PWD
+--- a/nspr/pr/tests/runtests.pl
++++ b/nspr/pr/tests/runtests.pl
+@@ -7,6 +7,13 @@
+ use POSIX qw(:sys_wait_h);
+ use POSIX qw(setsid);
+ use FileHandle;
++use File::Temp qw(tempdir);
++
++# Reserve a private namespace inherited by semaerr and semaerr1.
++my $sem_dir = tempdir("nspr-semaerr.XXXXXXXX", TMPDIR => 1, CLEANUP => 1);
++$ENV{NSPR_TEST_NO_SUCH_SEM_NAME} = "$sem_dir/nosuchsem";
++$ENV{NSPR_TEST_SEM_NAME1} = "$sem_dir/foo";
++$ENV{NSPR_TEST_SEM_NAME2} = "$sem_dir/bar";
+ 
+ # Constants
+ $WINOS = "MSWin32";
+--- a/nspr/pr/tests/semaerr.c
++++ b/nspr/pr/tests/semaerr.c
+@@ -7,19 +7,6 @@
+ 
+ #include <stdio.h>
+ 
+-#ifdef DEBUG
+-#define SEM_D "D"
+-#else
+-#define SEM_D
+-#endif
+-#ifdef IS_64
+-#define SEM_64 "64"
+-#else
+-#define SEM_64
+-#endif
+-
+-#define NO_SUCH_SEM_NAME "/tmp/nosuchsem.sem" SEM_D SEM_64
+-#define SEM_NAME1 "/tmp/foo.sem" SEM_D SEM_64
+ #define EXE_NAME "semaerr1"
+ #define SEM_MODE 0666
+ 
+@@ -39,6 +26,8 @@
+     PLOptStatus os;
+     PLOptState* opt = PL_CreateOptState(argc, argv, "dh");
+     PRSem* sem;
++    const char* NO_SUCH_SEM_NAME = PR_GetEnv("NSPR_TEST_NO_SUCH_SEM_NAME");
++    const char* SEM_NAME1 = PR_GetEnv("NSPR_TEST_SEM_NAME1");
+     char* child_argv[32];
+     char** child_arg;
+     PRProcess* proc;
+@@ -59,6 +48,12 @@
+         }
+     }
+     PL_DestroyOptState(opt);
++
++    if (NO_SUCH_SEM_NAME == NULL || NO_SUCH_SEM_NAME[0] == '\0' ||
++        SEM_NAME1 == NULL || SEM_NAME1[0] == '\0') {
++        fprintf(stderr, "Set the semaphore names through runtests.sh or runtests.pl\n");
++        return 1;
++    }
+ 
+     /*
+      * Open a nonexistent semaphore without the PR_SEM_CREATE
+--- a/nspr/pr/tests/semaerr1.c
++++ b/nspr/pr/tests/semaerr1.c
+@@ -7,19 +7,6 @@
+ 
+ #include <stdio.h>
+ 
+-#ifdef DEBUG
+-#define SEM_D "D"
+-#else
+-#define SEM_D
+-#endif
+-#ifdef IS_64
+-#define SEM_64 "64"
+-#else
+-#define SEM_64
+-#endif
+-
+-#define SEM_NAME1 "/tmp/foo.sem" SEM_D SEM_64
+-#define SEM_NAME2 "/tmp/bar.sem" SEM_D SEM_64
+ #define SEM_MODE 0666
+ 
+ static PRBool debug_mode = PR_FALSE;
+@@ -38,6 +25,8 @@
+     PLOptStatus os;
+     PLOptState* opt = PL_CreateOptState(argc, argv, "dh");
+     PRSem* sem;
++    const char* SEM_NAME1 = PR_GetEnv("NSPR_TEST_SEM_NAME1");
++    const char* SEM_NAME2 = PR_GetEnv("NSPR_TEST_SEM_NAME2");
+ 
+     while (PL_OPT_EOL != (os = PL_GetNextOpt(opt))) {
+         if (PL_OPT_BAD == os) {
+@@ -54,6 +43,12 @@
+         }
+     }
+     PL_DestroyOptState(opt);
++
++    if (SEM_NAME1 == NULL || SEM_NAME1[0] == '\0' ||
++        SEM_NAME2 == NULL || SEM_NAME2[0] == '\0') {
++        fprintf(stderr, "Set the semaphore names through runtests.sh or runtests.pl\n");
++        return 1;
++    }
+ 
+     /*
+      * PR_SEM_CREATE|PR_SEM_EXCL should be able to
+@@ -114,6 +109,11 @@
+         exit(1);
+     }
+ 
++    if (PR_DeleteSemaphore(SEM_NAME2) == PR_FAILURE) {
++        fprintf(stderr, "PR_DeleteSemaphore failed\n");
++        exit(1);
++    }
++
+     printf("PASS\n");
+     return 0;
+ }

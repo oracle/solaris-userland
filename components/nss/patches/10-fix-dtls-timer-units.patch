@@ -1,0 +1,26 @@
+Convert DTLS test timer intervals to milliseconds.
+
+DTLS_GetHandshakeTimeout returns PRIntervalTime ticks, but Poller::SetTimer
+expects milliseconds. On Solaris, NSPR uses 100,000 ticks per second, so a
+50 ms timeout was scheduled roughly five seconds later. Convert the interval
+before adding the existing one-millisecond allowance. Preserve all test
+assertions and timeout limits, including the CID and asynchronous
+authentication tests, without changing libssl record handling.
+
+Prepared for upstream NSS as local commit
+6151dddbb5dd59f330e448460a47b4a644334e1f; upstream submission is pending.
+
+--- a/nss/gtests/ssl_gtest/tls_agent.cc
++++ b/nss/gtests/ssl_gtest/tls_agent.cc
+@@ -1179,8 +1179,9 @@
+       PRIntervalTime timeout;
+       rv = DTLS_GetHandshakeTimeout(ssl_fd(), &timeout);
+       if (rv == SECSuccess) {
+-        Poller::Instance()->SetTimer(
+-            timeout + 1, this, &TlsAgent::ReadableCallback, &timer_handle_);
++        Poller::Instance()->SetTimer(PR_IntervalToMilliseconds(timeout) + 1,
++                                     this, &TlsAgent::ReadableCallback,
++                                     &timer_handle_);
+       }
+     }
+     Poller::Instance()->Wait(READABLE_EVENT, adapter_, this,

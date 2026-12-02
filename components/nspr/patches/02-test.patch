@@ -14,11 +14,11 @@ May investigate and send upstream.
  OBJS = $(OBJDIR)/mygetval.$(OBJ_SUFFIX) \
 --- nspr-4.38.2/nspr/pr/tests/Makefile.in
 +++ nspr-4.38.2/nspr/pr/tests/Makefile.in
-@@ -247,6 +247,7 @@ endif
+@@ -248,6 +248,7 @@ endif
  ifeq ($(OS_ARCH), SunOS)
      ifdef NS_USE_GCC
          LDOPTS += -Xlinker -R -Xlinker $(ABSOLUTE_LIB_DIR)
 +        LDOPTS += $(LDFLAGS)
      else
-         ifeq ($(USE_CPLUS), 1)
-             CC = CC
+         LDOPTS += -R $(ABSOLUTE_LIB_DIR)
+     endif
