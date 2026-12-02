@@ -1,0 +1,20 @@
+Clear the combining-character cache pointer when initialization fails.
+
+If either list-root allocation fails, utf8_handle_comb() frees the cache
+and returns.  Reset the global pointer so a later call retries initialization
+instead of skipping it and dereferencing the freed table.
+
+Local correction for CVE-2026-71410; this error path remains in Screen 5.0.3.
+https://cert.pl/en/posts/2026/11/CVE-2026-71409/
+https://lists.gnu.org/archive/html/screen-devel/2026-12/msg00004.html
+
+--- screen-5.0.3/encoding.c
++++ screen-5.0.3/encoding.c
+@@ -1027,6 +1027,7 @@
+ 			if (combchars[0x801])
+ 				free(combchars[0x801]);
+ 			free(combchars);
++			combchars = NULL;
+ 			return;
+ 		}
+ 		combchars[0x800]->c1 = 0x000;
