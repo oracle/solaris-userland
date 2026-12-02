@@ -30,11 +30,11 @@ include ../../make-rules/shared-macros.mk
 LD_SHARED_OPTIONS_Z_DEFS=
 
 COMPONENT_NAME=         ghostscript
-COMPONENT_VERSION=	10.07.0
+COMPONENT_VERSION=	10.08.0
 IPS_COMPONENT_VERSION=	$(shell echo $(COMPONENT_VERSION) | $(GSED) -e 's/\.0\([^.]\)/.\1/g')
 COMPONENT_PROJECT_URL=	http://ghostscript.com/
 COMPONENT_DOWNLOAD_URL= https://github.com/ArtifexSoftware/ghostpdl-downloads/releases/download
-COMPONENT_ARCHIVE_HASH= sha256:ed6ea62022e3f4d5a6569b6efc9361b63a6d118bfcad8f0beb897c37885b5cad
+COMPONENT_ARCHIVE_HASH= sha256:caf199e3f233f1290b27d0972d636f66c303355f2353309b7bfddf1edda06b3d
 COMPONENT_ARCHIVE_URL=	\
 	$(COMPONENT_DOWNLOAD_URL)/gs$(subst .,,$(COMPONENT_VERSION))/$(COMPONENT_ARCHIVE)
 COMPONENT_ANITYA_ID=	1157
@@ -44,7 +44,7 @@ GIT_REPO_1=		https://github.com/tesseract-ocr/$(COMPONENT_NAME_1)
 GIT_COMMIT_ID_1=	fa8481f
 GIT_HASH_1=		sha256:d8326ca18f1f1e4d52b1c1b747b81ff8de158724a6f8f1aabd31f4d907fe7611
 
-COMPONENT_BAID=		381748
+COMPONENT_BAID=		444451
 
 include $(WS_MAKE_RULES)/common.mk
 # some backup files are copied to proto
@@ -55,6 +55,9 @@ CONFIGURE_OPTIONS +=	--enable-dynamic
 CONFIGURE_OPTIONS +=	--disable-compile-inits
 CONFIGURE_OPTIONS +=	--without-libidn
 CONFIGURE_OPTIONS +=	--disable-hidden-visibility
+
+# Keep the printer drivers delivered before upstream changed the ALL alias.
+CONFIGURE_OPTIONS +=	--with-drivers=ALL,HP_CONTRIB,EPSON_CONTRIB,CANON_CONTRIB,LEXMARK_CONTRIB,BROTHER_CONTRIB,OKI_CONTRIB,JAPAN_CONTRIB,MISC_CONTRIB,ETS_CONTRIB
 
 # Honour encrypted PDF permissions
 CFLAGS +=		-DUSE_PDF_PERMISSIONS=1

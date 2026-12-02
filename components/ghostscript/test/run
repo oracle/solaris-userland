@@ -5,6 +5,7 @@
 
 # check		verify gs specified by ${GS} or the one in current directory
 # system_check	verify system gs
+# ocr-check	verify recognized text and raster alignment
 # generate	generate data for tests
 
 # GS variable selects gs tree
@@ -63,10 +64,10 @@ GS() {
 	cmd="$GS_BIN -I \"$GS_RESPATH\" -q -dNOPAUSE -dBATCH -sDEVICE=\"$dev\" -sOutputFile=\"$out\" \"$in\""
 	[ -n "$DEBUG" ] && echo "\$ $cmd"
 
-	eval "$cmd"; ret=$?
-	[ -n "$DEBUG" ] && echo "\$?=$ret"
+	eval "$cmd"; gs_ret=$?
+	[ -n "$DEBUG" ] && echo "\$?=$gs_ret"
 
-	return $ret
+	return $gs_ret
 }
 
 test1() {
@@ -150,10 +151,37 @@ test2() {
 	done
 }
 
+# Check actual OCR text, not just process success and a non-empty file.
+# The eight pages cover every possible padding in a 64-bit raster row.
+test3() {
+	$ECHO This is test3.
+	expected=
+	for page in 1 2 3 4 5 6 7 8; do
+		expected="${expected}HelloWorld12345"
+	done
+
+	for dev in ocr hocr; do
+		status=pass
+		target="$TMPDIR/$dev-text"
+		GS "$dev" "$TEST_DIR/ocr-input.ps" "$target" || status=fail
+		if [ "$status" = pass ]; then
+			# Ignore hOCR markup/geometry, but require every recognized letter.
+			actual=$($SED 's/<[^>]*>//g' "$target" |
+			    $AWK '{ for (i=1; i<=NF; i++) text=text $i }
+			    END { print text }')
+			[ "$actual" = "$expected" ] || status=fail
+		fi
+		[ "$status" = pass ] || ret=1
+		$ECHO "$dev text $status"
+	done
+}
+
 check() {
 	test1
 	echo
 	test2
+	echo
+	test3
 }
 
 generate() {
@@ -169,8 +197,13 @@ case "$1" in
 	generate)
 		generate
 		;;
+	ocr-check)
+		ret=0
+		test3
+		exit $ret
+		;;
 	*)
-		$ECHO "Argument must be either 'check', 'system-check' or 'generate'." >&2
+		$ECHO "Argument must be 'check', 'system-check', 'ocr-check' or 'generate'." >&2
 		exit 1
 		;;
 esac

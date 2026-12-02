@@ -1,0 +1,45 @@
+Preserve the pixel byte order on big-endian hosts and whiten only the padding
+bytes in the final word of each raster row. Only little-endian hosts need a
+per-word byte swap. The old padding mask could retain uninitialized pixels
+or overwrite real ones. Local fix, not yet submitted upstream. Both errors
+were introduced by:
+https://github.com/ArtifexSoftware/ghostpdl/commit/7322ef87546c55b29056c1d96d8bdbb7f3ba53ef
+
+--- a/base/tessocr.cpp
++++ b/base/tessocr.cpp
+@@ -59,6 +59,7 @@ {
+ 
+ #include "allheaders.h"
+ #include "stdpre.h"
++#include "arch.h"
+ #include "tessocr.h"
+ #include "gserrors.h"
+ #include "gp.h"
+@@ -140,16 +141,24 @@ static int convert2pix(l_uint32 *data, int w, int h, int raster)
+     int x;
+     int w4 = ((w+3)>>2)-1;
+     int extra = raster - w >= 4;
+-    l_uint32 mask = ~(0xFFFFFFFF<<((w&3)*8));
++    int padding = (4 - (w & 3)) & 3;
++    l_uint32 mask = ~(0xFFFFFFFFU << (padding * 8));
+ 
+     for (; h > 0; h--) {
+         l_uint32 v;
+         for (x = w4; x > 0; x--) {
+             v = *data;
+-            *data++ = (v>>24) | ((v & 0xff0000)>>8) | ((v & 0xff00)<<8) | (v<<24);
++#if !ARCH_IS_BIG_ENDIAN
++            /* Leptonica stores the first pixel in the most significant byte. */
++            v = (v>>24) | ((v & 0xff0000)>>8) | ((v & 0xff00)<<8) | (v<<24);
++#endif
++            *data++ = v;
+         }
+         v = *data;
+-        *data++ = (v>>24) | ((v & 0xff0000)>>8) | ((v & 0xff00)<<8) | (v<<24) | mask;
++#if !ARCH_IS_BIG_ENDIAN
++        v = (v>>24) | ((v & 0xff0000)>>8) | ((v & 0xff00)<<8) | (v<<24);
++#endif
++        *data++ = v | mask;
+         if (extra)
+             *data++ = 0xFFFFFFFF;
+     }

@@ -5,16 +5,26 @@
 
 2. Test functionality
 
-  Use 'test' target to verify basic ghostscript functionality. It consists of two
-  tests:
+  Use 'test' target to verify basic ghostscript functionality. It consists of three
+  groups of checks:
 
   a) The output of devices generating deterministic data is compared against
   stored version.
   b) Devices known to generate non empty output are tested to do so.
+  c) The ocr and hocr devices must recognize the expected text on pages whose
+     widths cover every 32-/64-bit raster alignment. This catches pixel byte
+     order and padding errors even when the command succeeds and produces
+     non-empty output.
 
   $ gmake test                                                    
   ...
   No differences found.
+
+  The OCR regression checks can also be run separately from a build directory
+  (build/i86, build/amd64, build/sparcv7 or build/sparcv9):
+
+  $ TMPDIR="$PWD" TESSDATA_PREFIX=../../tessdata_best-fa8481f \
+      sh ../../test/run ocr-check
 
   Tests could fail for various reasons. For a) case the most probable reason is
   either rendering engine/font change or unused data change. For b) it is
