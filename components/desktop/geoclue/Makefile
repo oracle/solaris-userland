@@ -30,17 +30,17 @@ CTF_MODE =		relaxed
 include ../../../make-rules/shared-macros.mk
 
 COMPONENT_NAME=		geoclue
-COMPONENT_VERSION=	2.7.2
+COMPONENT_VERSION=	2.8.2
 COMPONENT_PROJECT_URL=	http://freedesktop.org/wiki/Software/GeoClue/
 COMPONENT_SRC=		$(COMPONENT_NAME)-$(COMPONENT_VERSION)
 COMPONENT_ARCHIVE=	$(COMPONENT_SRC).tar.bz2
 COMPONENT_ARCHIVE_HASH= \
-        sha256:01d24a44a036769049411899ae83c9a86f73d272cca3df6af5a03bfac32456d2
+        sha256:d4d65933b704d4c8d4ca9747dc511b883e35099abe534c8560f2aab3017e4cd4
 COMPONENT_ARCHIVE_URL=	https://gitlab.freedesktop.org/$(COMPONENT_NAME)/$(COMPONENT_NAME)/-/archive/$(COMPONENT_VERSION)/$(COMPONENT_ARCHIVE)
 COMPONENT_BUGDB=	gnome/libraries
 COMPONENT_ANITYA_ID=	13108
 
-COMPONENT_BAID=		328386
+COMPONENT_BAID=		465495
 
 TEST_TARGET = $(NO_TESTS)
 
@@ -65,6 +65,9 @@ CONFIGURE_OPTIONS += -Dmodem-gps-source=false
 CONFIGURE_OPTIONS += -Dnmea-source=false
 CONFIGURE_OPTIONS += -Ddemo-agent=false
 CONFIGURE_OPTIONS.32 += -Dintrospection=false
+# Keep network geolocation opt-in while retaining the configurable IP source.
+CONFIGURE_OPTIONS += -Ddefault-wifi-url=''
+CONFIGURE_OPTIONS += -Ddefault-wifi-submit-url=''
 
 REQUIRED_PACKAGES += library/glib2
 REQUIRED_PACKAGES += library/json-glib

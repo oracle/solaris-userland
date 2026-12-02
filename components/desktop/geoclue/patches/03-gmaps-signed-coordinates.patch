@@ -1,0 +1,36 @@
+Accept signed Google Maps GeoIP coordinates, check the latitude and longitude
+ranges, and represent longitude -180 as +180.
+
+Source: https://gitlab.freedesktop.org/geoclue/geoclue/-/commit/d76cf140b13c372adf148d0e9d562b94ad4e5910
+Upstream issue: https://gitlab.freedesktop.org/geoclue/geoclue/-/work_items/227
+
+--- a/src/gclue-ip.c
++++ b/src/gclue-ip.c
+@@ -151,13 +151,16 @@ gmaps_parse_response (GClueWebSource *source,
+                 ip->priv->accuracy :
+                 round_to_1fig (zoom >= 1 ? GMAPS_SCALE / (1 << (zoom - 1)) :
+                                            GMAPS_SCALE);
+-        if (latitude <= -180.0 || latitude > 180.0 ||
+-            longitude > 90.0 || longitude < -90.0 ||
++        if (latitude < -90.0 || latitude > 90.0 ||
++            longitude < -180.0 || longitude > 180.0 ||
+             accuracy > GMAPS_SCALE || accuracy < 1.0) {
+                 g_warning ("GMaps coordinates are invalid: lat=%.8f, lon=%.8f, acc=%f",
+                            latitude, longitude, accuracy);
+                 return NULL;
+         }
++        if (longitude == -180.0) {
++                longitude = 180.0;
++        }
+         location = gclue_location_new (latitude, longitude, accuracy,
+                                        gclue_web_source_get_query_data_description(source));
+ 
+@@ -321,7 +324,7 @@ gclue_ip_init (GClueIp *ip)
+                 ip->priv->mozilla = gclue_mozilla_get_singleton ();
+         } else if (g_strcmp0 (method, "gmaps") == 0) {
+                 ip->priv->gregex = g_regex_new
+-                        ("center=[0-9\\.]*%2C[0-9\\.]*&amp;zoom=[0-9]*&amp;",
++                        ("center=[+-]?[0-9]+(?:\\.[0-9]+)?%2C[+-]?[0-9]+(?:\\.[0-9]+)?&amp;zoom=[0-9]+&amp;",
+                          G_REGEX_DEFAULT, G_REGEX_MATCH_DEFAULT, NULL);
+                 gclue_web_source_set_locate_url (web_source, ip_url ? : GMAPS_URL);
+         } else if (g_strcmp0 (method, "reallyfreegeoip") == 0) {

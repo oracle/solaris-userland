@@ -1,0 +1,68 @@
+Preserve opt-in GeoIP access for existing Solaris configurations.
+
+GeoClue 2.8 moved the wired GeoIP fallback from the WiFi source to the
+IP source. Default to no IP queries, but preserve explicit old WiFi URL
+configurations and honor explicit IP enable settings.
+
+--- a/data/geoclue.conf.in
++++ b/data/geoclue.conf.in
+@@ -15,8 +15,8 @@
+ # IP source configuration options
+ [ip]
+ 
+-# Enable the GeoIP source
+-enable=true
++# Enable the GeoIP source only when network geolocation is intended.
++enable=false
+ 
+ # Method (backend) to use for IP location. Currently implemented are:
+ # 'ichnaea': Use the Ichnaea API (BeaconDB, Positon, etc.) with the URL from the wifi source.
+--- a/src/gclue-config.c
++++ b/src/gclue-config.c
+@@ -49,6 +49,7 @@
+         gboolean enable_compass;
+         gboolean enable_static_source;
+         gboolean enable_ip_source;
++        gboolean ip_enable_explicit;
+         char *wifi_submit_url;
+         char *wifi_submit_nick;
+         char *nmea_socket;
+@@ -418,6 +419,8 @@
+ {
+         GClueConfigPrivate *priv = config->priv;
+ 
++        if (g_key_file_has_key (priv->key_file, "ip", "enable", NULL))
++                priv->ip_enable_explicit = TRUE;
+         load_enable_source (config, "ip", GCLUE_USE_IP_SOURCE,
+                             &priv->enable_ip_source);
+ 
+@@ -611,12 +614,13 @@
+         priv->enable_wifi_source = TRUE;
+         priv->enable_compass = TRUE;
+         priv->enable_static_source = TRUE;
+-        priv->enable_ip_source = TRUE;
++        priv->enable_ip_source = FALSE;
+ 
+         /* Default values */
+         priv->wifi_url = g_strdup (DEFAULT_WIFI_URL);
+         priv->wifi_submit_url = g_strdup (DEFAULT_WIFI_SUBMIT_URL);
+         priv->wifi_submit_nick = g_strdup (DEFAULT_WIFI_SUBMIT_NICK);
++        priv->ip_method = g_strdup ("ichnaea");
+         priv->ip_url = NULL;
+         priv->ip_accuracy = GCLUE_LOCATION_ACCURACY_UNKNOWN;
+ 
+@@ -665,6 +669,14 @@
+                 priv->enable_wifi_source = FALSE;
+                 priv->enable_3g_source = FALSE;
+         }
++        /* The 2.7.x WiFi web source could query by IP without WiFi hardware.
++         * Preserve old URL opt-in when WiFi was enabled or static disabled,
++         * unless [ip] enable is explicitly set. */
++        if (!priv->ip_enable_explicit && GCLUE_USE_IP_SOURCE &&
++            (priv->enable_wifi_source || !priv->enable_static_source) &&
++            string_present (priv->wifi_url))
++                priv->enable_ip_source = TRUE;
++
+         if (!string_present (priv->wifi_submit_url) && priv->wifi_submit) {
+                 g_warning ("\"wifi/submission-url\" is not set, "
+                            "disabling WiFi/3G submissions");
