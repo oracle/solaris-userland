@@ -30,17 +30,17 @@ CTF_MODE =		relaxed
 include ../../../make-rules/shared-macros.mk
 
 COMPONENT_NAME=		libwnck3
-COMPONENT_VERSION=	3.32.0
+COMPONENT_VERSION=	43.3
 COMPONENT_PROJECT_URL=	https://www.gnome.org
 COMPONENT_SRC=		libwnck-$(COMPONENT_VERSION)
 COMPONENT_ARCHIVE=	$(COMPONENT_SRC).tar.xz
 COMPONENT_ARCHIVE_HASH=	\
-    sha256:9595835cf28d0fc6af5526a18f77f2fcf3ca8c09e36741bb33915b6e69b8e3ca
-COMPONENT_ARCHIVE_URL=  https://download.gnome.org/sources/libwnck/3.32/$(COMPONENT_ARCHIVE)
+    sha256:6af8ac41a8f067ade1d3caaed254a83423b5f61ad3f7a460fcacbac2e192bdf7
+COMPONENT_ARCHIVE_URL=  https://download.gnome.org/sources/libwnck/43/$(COMPONENT_ARCHIVE)
 COMPONENT_BUGDB=	gnome/libraries
 COMPONENT_ANITYA_ID=	11006
 
-COMPONENT_BAID=		68816
+COMPONENT_BAID=		470496
 BUILD_STYLE=		meson
 
 TEST_TARGET = $(NO_TESTS)
@@ -75,5 +75,6 @@ REQUIRED_PACKAGES += system/library
 REQUIRED_PACKAGES += system/library/libc
 REQUIRED_PACKAGES += system/library/math
 REQUIRED_PACKAGES += x11/library/libx11
+REQUIRED_PACKAGES += x11/library/libxi
 REQUIRED_PACKAGES += x11/library/libxrender
 REQUIRED_PACKAGES += x11/library/libxres
