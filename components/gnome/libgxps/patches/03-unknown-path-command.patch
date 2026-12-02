@@ -1,0 +1,22 @@
+Return a render error for an unknown abbreviated path command.
+
+Source: https://gitlab.gnome.org/GNOME/libgxps/-/commit/36f493543c0406618698ae7d9b481644c7b85db2
+
+diff --git a/libgxps/gxps-path.c b/libgxps/gxps-path.c
+index 54a614a..a7f2166 100644
+--- a/libgxps/gxps-path.c
++++ b/libgxps/gxps-path.c
+@@ -558,7 +558,12 @@ gxps_path_parse (const gchar *data,
+                         control_point_x = control_point_y = 0;
+                         break;
+                 default:
+-                        g_assert_not_reached ();
++                        g_set_error (error,
++                                     GXPS_PAGE_ERROR,
++                                     GXPS_PAGE_ERROR_RENDER,
++                                     "Error parsing abreviated path: unknown command '%c'",
++                                     command);
++                        return FALSE;
+                 }
+         } while (token.type == PD_TOKEN_COMMAND);
+ 

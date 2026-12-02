@@ -1,0 +1,16 @@
+Report the actual size of the inserted JPEG end-of-image marker.
+
+Source: https://gitlab.gnome.org/GNOME/libgxps/-/commit/d12491c6a8ab7d3657158071af7458518b919e73
+
+diff --git a/libgxps/gxps-images.c b/libgxps/gxps-images.c
+index 9dd978e..f839f9c 100644
+--- a/libgxps/gxps-images.c
++++ b/libgxps/gxps-images.c
+@@ -390,6 +390,7 @@ _jpeg_fill_input_buffer (j_decompress_ptr cinfo)
+ 		/* Insert a fake EOI marker */
+ 		src->buffer[0] = (JOCTET) 0xFF;
+ 		src->buffer[1] = (JOCTET) JPEG_EOI;
++		num_bytes = 2;
+ 	}
+ 
+ 	src->pub.next_input_byte = src->buffer;
