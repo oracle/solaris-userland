@@ -1,0 +1,26 @@
+This was offered upstream:
+https://github.com/twaugh/patchutils/pull/185
+
+From 13880f1260b3346374bb70b37c6a7f670bc68286 Mon Sep 17 00:00:00 2001
+From: Jakub Kulik <jakub.kulik@oracle.com>
+Date: Tue, 24 Nov 2026 13:15:33 +0100
+Subject: [PATCH] tests: make fullheader4 test more portable
+
+Signed-off-by: Jakub Kulik <jakub.kulik@oracle.com>
+---
+ tests/fullheader4/run-test | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/tests/fullheader4/run-test b/tests/fullheader4/run-test
+index b641493d..03d696c7 100755
+--- a/tests/fullheader4/run-test
++++ b/tests/fullheader4/run-test
+@@ -18,7 +18,7 @@ EOF
+ 
+ ${FILTERDIFF} --strip=1 git-output 2>errors >output || { cat errors; exit 1; }
+ [ -s errors ] && { cat errors; exit 1; }
+-cmp output <<"EOF" || exit 1
++cmp - output <<"EOF" || exit 1
+ diff --git test.txt test.txt
+ index 257cc56..5716ca5 100644
+ --- test.txt

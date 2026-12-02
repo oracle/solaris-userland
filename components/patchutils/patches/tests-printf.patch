@@ -1,0 +1,64 @@
+Generate binary data and control characters portably with printf.
+
+Avoid echo -ne and platform-specific sed and grep escape sequences.
+
+I offered parts upstream:
+https://github.com/twaugh/patchutils/pull/187
+
+--- patchutils-0.4.5.orig/tests/crlf/run-test
++++ patchutils-0.4.5/tests/crlf/run-test
+@@ -41,10 +41,10 @@
+ EOF
+ 
+ # Convert these patches to use CRLF line endings
+-sed 's/$/\r/' create.patch > create.patch.crlf
++sed "s/$/$(printf '\r')/" create.patch > create.patch.crlf
+ mv create.patch.crlf create.patch
+ 
+-sed 's/$/\r/' remove.patch > remove.patch.crlf
++sed "s/$/$(printf '\r')/" remove.patch > remove.patch.crlf
+ mv remove.patch.crlf remove.patch
+ 
+ # Verify test.txt is in the lsdiff output
+--- patchutils-0.4.5.orig/tests/interdiff-color-context/run-test
++++ patchutils-0.4.5/tests/interdiff-color-context/run-test
+@@ -82,7 +82,7 @@
+ # Key test 2: If baseline succeeded, color version should also produce reasonable output
+ if [ $baseline_exit -eq 0 ]; then
+     # Strip ANSI codes from color output for comparison
+-    sed 's/\x1b\[[0-9;]*m//g' color.out > color_stripped.out
++    sed "s/$(printf '\033')\[[0-9;]*m//g" color.out > color_stripped.out
+ 
+     # The semantic content should be equivalent
+     if ! ${DIFF} baseline.out color_stripped.out >/dev/null 2>&1; then
+@@ -103,7 +103,7 @@
+ 
+ # Key test 3: The color output should not contain malformed content
+ # Look for signs that trim_context() failed due to color codes
+-if ${GREP} -E '^\x1b\[[0-9;]*m[!]+' color.out >/dev/null 2>&1; then
++if ${GREP} -E "^$(printf '\033')\[[0-9;]*m[!]+" color.out >/dev/null 2>&1; then
+     echo "ERROR: Found colored unline artifacts in output"
+     echo "This suggests trim_context() failed to strip artificial content"
+     echo "Raw output:"
+--- patchutils-0.4.5.orig/tests/patchview2/run-test
++++ patchutils-0.4.5/tests/patchview2/run-test
+@@ -6,7 +6,7 @@
+ 
+ . ${top_srcdir-.}/tests/common.sh
+ 
+-/usr/bin/echo -ne "\
++printf '%b' "\
+ --- a/file1
+ +++ b/file1
+ @@ -1 +1,2 @@ The '\0' (NUL) character
+--- patchutils-0.4.5/tests/filterb/run-test
++++ patchutils-0.4.5/tests/filterb/run-test
+@@ -6,7 +6,7 @@
+ 
+ . ${top_srcdir-.}/tests/common.sh
+ 
+-printf "\
++printf '%b' "\
+ --- a/file1
+ +++ b/file1
+ @@ -1 +1,2 @@ The '\0' (NUL) character

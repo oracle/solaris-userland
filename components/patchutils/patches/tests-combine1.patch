@@ -1,0 +1,26 @@
+This was offered upstream:
+https://github.com/twaugh/patchutils/pull/184
+
+From 0855a7820458887519b74fdfc2781ecd526ef42e Mon Sep 17 00:00:00 2001
+From: Jakub Kulik <jakub.kulik@oracle.com>
+Date: Tue, 24 Nov 2026 12:15:03 +0100
+Subject: [PATCH] tests: improve combine1 fuzz check
+
+Signed-off-by: Jakub Kulik <jakub.kulik@oracle.com>
+---
+ tests/combine1/run-test | 3 +--
+ 1 file changed, 1 insertion(+), 2 deletions(-)
+
+diff --git a/tests/combine1/run-test b/tests/combine1/run-test
+index f9504e3d..262f7434 100755
+--- a/tests/combine1/run-test
++++ b/tests/combine1/run-test
+@@ -96,6 +96,5 @@ ${COMBINEDIFF} patch1 patch2 2>errors >patches || exit 1
+ [ -s errors ] && exit 1
+ 
+ # There should be no fuzz.
+-patch file.a-z < patches >fuzz || exit 1
+-[ -s errors ] && exit 1
++${PATCH} --fuzz=0 file.a-z < patches >fuzz || exit 1
+ exit 0
+

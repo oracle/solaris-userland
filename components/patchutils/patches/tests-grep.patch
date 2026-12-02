@@ -1,0 +1,94 @@
+Replace all invocations of 'grep' to use the ${GREP} variable which
+can be set from our Makefile.  This resolves issue with our grep
+not accepting -E/-F options.
+
+This was offered uptream:
+https://github.com/twaugh/patchutils/pull/186
+
+From 91b4437a97807923d7467ab05e7658d1edcac1f4 Mon Sep 17 00:00:00 2001
+From: Jakub Kulik <jakub.kulik@oracle.com>
+Date: Tue, 24 Nov 2026 13:56:13 +0100
+Subject: [PATCH] tests: replace direct grep invocations with ${GREP}
+
+Signed-off-by: Jakub Kulik <jakub.kulik@oracle.com>
+---
+ tests/common.sh                        |  1 +
+ tests/crlf/run-test                    | 16 ++++++++--------
+ tests/interdiff-color-context/run-test |  2 +-
+ tests/patch-ignore-whitespace/run-test |  2 +-
+ 4 files changed, 11 insertions(+), 10 deletions(-)
+
+diff --git a/tests/common.sh b/tests/common.sh
+index fd50b82a..8b18aa81 100644
+--- a/tests/common.sh
++++ b/tests/common.sh
+@@ -19,6 +19,7 @@ UNWRAPDIFF=${top_builddir}/scripts/unwrapdiff
+ SPLITDIFF=${top_builddir}/scripts/splitdiff
+ export LSDIFF
+ : ${DIFF:=diff}
++: ${GREP:=grep}
+ : ${PATCH:=patch -s}
+ cd $ARENA
+ if [ -n "$LxINENO" ]; then
+diff --git a/tests/crlf/run-test b/tests/crlf/run-test
+index 30557f16..b6de7ab1 100755
+--- a/tests/crlf/run-test
++++ b/tests/crlf/run-test
+@@ -50,23 +50,23 @@ mv remove.patch.crlf remove.patch
+ # Verify test.txt is in the lsdiff output
+ ${LSDIFF} create.patch > created_file 2>errors || exit 1
+ [ -s errors ] && exit 1
+-grep -F "test.txt" created_file || exit 1
+-grep -F "test_indir.txt" created_file || exit 1
++${GREP} -F "test.txt" created_file || exit 1
++${GREP} -F "test_indir.txt" created_file || exit 1
+ 
+ ${LSDIFF} remove.patch > removed_file 2>errors || exit 1
+ [ -s errors ] && exit 1
+-grep -F "test.txt" removed_file || exit 1
+-grep -F "test_indir.txt" removed_file || exit 1
++${GREP} -F "test.txt" removed_file || exit 1
++${GREP} -F "test_indir.txt" removed_file || exit 1
+ 
+ # Verify the diff remains after filtering
+ ${FILTERDIFF} --include="*test*" create.patch > create_filter.patch 2>errors || exit 1
+ [ -s errors ] && exit 1
+-grep -F "test.txt" create_filter.patch || exit 1
+-grep -F "test_indir.txt" create_filter.patch || exit 1
++${GREP} -F "test.txt" create_filter.patch || exit 1
++${GREP} -F "test_indir.txt" create_filter.patch || exit 1
+ 
+ ${FILTERDIFF} --include="*test*" remove.patch > remove_filter.patch 2>errors || exit 1
+ [ -s errors ] && exit 1
+-grep -F "test.txt" remove_filter.patch || exit 1
+-grep -F "test_indir.txt" remove_filter.patch || exit 1
++${GREP} -F "test.txt" remove_filter.patch || exit 1
++${GREP} -F "test_indir.txt" remove_filter.patch || exit 1
+ 
+ exit 0
+diff --git a/tests/interdiff-color-context/run-test b/tests/interdiff-color-context/run-test
+index dbd3da1a..210d6041 100755
+--- a/tests/interdiff-color-context/run-test
++++ b/tests/interdiff-color-context/run-test
+@@ -103,7 +103,7 @@ fi
+ 
+ # Key test 3: The color output should not contain malformed content
+ # Look for signs that trim_context() failed due to color codes
+-if grep -E '^\x1b\[[0-9;]*m[!]+' color.out >/dev/null 2>&1; then
++if ${GREP} -E '^\x1b\[[0-9;]*m[!]+' color.out >/dev/null 2>&1; then
+     echo "ERROR: Found colored unline artifacts in output"
+     echo "This suggests trim_context() failed to strip artificial content"
+     echo "Raw output:"
+diff --git a/tests/patch-ignore-whitespace/run-test b/tests/patch-ignore-whitespace/run-test
+index 3a03182e..f8038294 100755
+--- a/tests/patch-ignore-whitespace/run-test
++++ b/tests/patch-ignore-whitespace/run-test
+@@ -53,7 +53,7 @@ ${INTERDIFF} -w patch1 patch2-ws > result-tolerant 2>errors-tolerant || exit 1
+ [ $? -eq 0 ] || exit 1
+ 
+ # The result should show the change from y=3 to y=4
+-grep -E "(var y = 4|y = 4)" result-tolerant > /dev/null || exit 1
++${GREP} -E "(var y = 4|y = 4)" result-tolerant > /dev/null || exit 1
+ 
+ # Test a more direct scenario: patches that only differ in whitespace
+ cat << EOF > file-tabs.txt

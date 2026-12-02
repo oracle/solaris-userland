@@ -22,24 +22,25 @@
 #
 # Copyright (c) 2016, 2026, Oracle and/or its affiliates.
 #
-COMPILER= studio
 BUILD_BITS= 64
 include ../../make-rules/shared-macros.mk
 
 COMPONENT_NAME=		patchutils
-COMPONENT_VERSION=	0.3.4
+COMPONENT_VERSION=	0.4.5
 IPS_PKG_NAME=		text/patchutils
 COMPONENT_PROJECT_URL=	http://cyberelk.net/tim/patchutils/
 COMPONENT_ARCHIVE=	$(COMPONENT_SRC).tar.xz
 COMPONENT_ARCHIVE_HASH=	\
-    sha256:cf55d4db83ead41188f5b6be16f60f6b76a87d5db1c42f5459d596e81dabe876
-COMPONENT_ARCHIVE_URL=	https://cyberelk.net/tim/data/patchutils/stable/$(COMPONENT_ARCHIVE)
+    sha256:8386a35a4d2d3cbc28fdcc93c5be007c382c78e3ee079070139f0d822e013325
+COMPONENT_ARCHIVE_URL=	\
+    https://github.com/twaugh/patchutils/releases/download/$(COMPONENT_VERSION)/$(COMPONENT_ARCHIVE)
 COMPONENT_SIG_URL=	$(COMPONENT_ARCHIVE_URL).sig
 COMPONENT_ANITYA_ID=	2599
-
-COMPONENT_BAID=		40844
+COMPONENT_BAID=		471470
 
 include $(WS_MAKE_RULES)/common.mk
+
+COMPONENT_PREP_ACTION += (cd $(@D); autoreconf -fiv);
 
 # The tests really expect bash, which is not our /bin/sh; this is simpler than
 # patching each one individually.
@@ -58,15 +59,20 @@ CONFIGURE_OPTIONS +=	--with-diff=gdiff
 
 COMPONENT_TEST_ARGS +=	TEST_SUITE_LOG=$(COMPONENT_TEST_OUTPUT)
 COMPONENT_TEST_ENV +=	DIFF=gdiff
+COMPONENT_TEST_ENV +=	GREP=ggrep
 
 COMPONENT_TEST_TRANSFORMS += \
 	'-e "s|$(BUILD_DIR)|\\$$(BUILD_DIR)|g"' \
 	'-e "s|$(MACH64)|\\$$(MACH64)|g"' \
-	'-e "1,3s|==*|=====================================================================|"'
+	'-e "1,3s|==*|=====================================================================|"' \
+	'-e "/^System information (uname -a):/,/^$$/d"'
+
+PYTHON_SCRIPTS += $(PROTO_DIR)/usr/bin/patchview-wrapper
 
 CBE_PACKAGES += text/gnu-diffutils
 
 REQUIRED_PACKAGES += $(PERL_PKG)
+REQUIRED_PACKAGES += runtime/python-313
 REQUIRED_PACKAGES += shell/bash
 REQUIRED_PACKAGES += shell/ksh93
 REQUIRED_PACKAGES += system/library

@@ -1,11 +1,11 @@
 =====================================================================
-   patchutils 0.3.4: ./$(BUILD_DIR)/test/$(MACH64)/test-64-results
+   patchutils 0.4.5: ./$(BUILD_DIR)/test/$(MACH64)/test-64-results
 =====================================================================
 
-# TOTAL: 137
-# PASS:  133
+# TOTAL: 200
+# PASS:  194
 # SKIP:  0
-# XFAIL: 4
+# XFAIL: 6
 # FAIL:  0
 # XPASS: 0
 # ERROR: 0
@@ -15,44 +15,76 @@
 XFAIL: tests/delhunk5/run-test
 ==============================
 
-[9] cat
-[20] cat
-[28] $(@D)/src/rediff original-patch edited-patch
-[28] exit 1
++ cat
++ cat
++ $(@D)/src/rediff original-patch edited-patch
++ exit 1
 XFAIL tests/delhunk5/run-test (exit status: 1)
 
 XFAIL: tests/delhunk6/run-test
 ==============================
 
-[9] cat
-[24] cat
-[33] $(@D)/src/rediff original-patch edited-patch
-[33] exit 1
++ cat
++ cat
++ $(@D)/src/rediff original-patch edited-patch
++ exit 1
 XFAIL tests/delhunk6/run-test (exit status: 1)
 
-XFAIL: tests/trimlast1/run-test
-===============================
+XFAIL: tests/lsdiff-hunks-option/run-test
+=========================================
 
-[10] cat
-[24] cat
-[40] $(@D)/src/interdiff patch1 patch2
-[41] '[' -s errors ']'
-[43] cat
-[43] cmp - patch1-2
-- patch1-2 differ: char 1, line 1
-[43] exit 1
-XFAIL tests/trimlast1/run-test (exit status: 1)
++ cat
++ $(@D)/src/lsdiff --hunks 1 diff
++ '[' -s errors ']'
++ cat
++ cmp - hunks1
++ $(@D)/src/lsdiff --hunks 2 diff
++ '[' -s errors ']'
++ cat
++ cmp - hunks2
+- hunks2 differ: char 5, line 1
++ exit 1
+XFAIL tests/lsdiff-hunks-option/run-test (exit status: 1)
 
-XFAIL: tests/trimlast2/run-test
-===============================
+XFAIL: tests/lsdiff-lines-option/run-test
+=========================================
 
-[10] cat
-[24] cat
-[34] $(@D)/src/combinediff patch1 patch2
-[35] '[' -s errors ']'
-[37] cat
-[37] cmp - patch12
-- patch12 differ: char 1, line 1
-[37] exit 1
-XFAIL tests/trimlast2/run-test (exit status: 1)
++ cat
++ $(@D)/src/lsdiff --lines 1 diff
++ '[' -s errors ']'
++ cat
++ cmp - lines1
+cmp: EOF on -
++ exit 1
+XFAIL tests/lsdiff-lines-option/run-test (exit status: 1)
+
+XFAIL: tests/lsdiff-exclusion-combined/run-test
+===============================================
+
++ cat
++ $(@D)/src/lsdiff --lines x1-5 diff
++ '[' -s errors ']'
++ cat
++ cmp - lines-exclude-1-5
+- lines-exclude-1-5 differ: char 5, line 1
++ exit 1
+XFAIL tests/lsdiff-exclusion-combined/run-test (exit status: 1)
+
+XFAIL: tests/rediff-empty-hunk/run-test
+=======================================
+
++ cat
++ cat
++ $(@D)/src/rediff original.patch modified.patch
+++ grep -c '^@@' result.patch
++ hunk_count=3
++ '[' 3 -eq 0 ']'
++ seq 100
++ patch -s hello
+patch: **** malformed patch at line 13: @@ -13,0 +13,18446744073709551615 @@
+
++ echo 'ERROR: Result patch cannot be applied (corrupt patch)'
+ERROR: Result patch cannot be applied (corrupt patch)
++ exit 1
+XFAIL tests/rediff-empty-hunk/run-test (exit status: 1)
 

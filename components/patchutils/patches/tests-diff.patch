@@ -1,0 +1,428 @@
+Change all instances of 'diff' to use the corresponding environment variable
+like the rest of the tests do. This is necessary because diff and patch are
+expected to be the GNU versions.
+
+This was offered upstream:
+https://github.com/twaugh/patchutils/pull/183
+
+From 31b78125b94dd666315ea17fa96c8a352b26919d Mon Sep 17 00:00:00 2001
+From: Jakub Kulik <kulikjak@gmail.com>
+Date: Fri, 20 Nov 2026 18:59:40 +0100
+Subject: [PATCH] tests: replace direct diff invocations with ${DIFF}
+
+Signed-off-by: Jakub Kulik <jakub.kulik@oracle.com>
+---
+ tests/combine-devnull-p/run-test         |  4 ++--
+ tests/combine-devnull/run-test           |  6 +++---
+ tests/combine4/run-test                  |  2 +-
+ tests/combine5/run-test                  |  4 ++--
+ tests/combine6/run-test                  |  2 +-
+ tests/comma/run-test                     |  2 +-
+ tests/flipdiff-devnull/run-test          |  2 +-
+ tests/gendiff1/run-test                  |  4 ++--
+ tests/gendiff2/run-test                  |  4 ++--
+ tests/interdiff-color-context/run-test   |  4 ++--
+ tests/interdiff-devnull/run-test         |  4 ++--
+ tests/interdiff-patch2-headers/run-test  |  4 ++--
+ tests/interdiff-reverse-issue18/run-test | 20 ++++++++++----------
+ tests/linux-2.2.17-pre4-5/run-test       |  2 +-
+ tests/lscontext1/run-test                |  6 +++---
+ tests/nodate/run-test                    |  2 +-
+ tests/trimlast1/run-test                 |  2 +-
+ tests/trimlast2/run-test                 |  2 +-
+ tests/unline1/run-test                   |  2 +-
+ 19 files changed, 39 insertions(+), 39 deletions(-)
+
+diff --git a/tests/combine-devnull-p/run-test b/tests/combine-devnull-p/run-test
+index 837c6860..e1293b28 100755
+--- a/tests/combine-devnull-p/run-test
++++ b/tests/combine-devnull-p/run-test
+@@ -40,7 +40,7 @@ grep -q "only in patch2:" actual && exit 1
+ 
+ # Verify the combined result is correct
+ cat << EOF > expected
+-diff -u /dev/null path1/file.txt
++${DIFF} -u /dev/null path1/file.txt
+ --- /dev/null
+ +++ path1/file.txt
+ @@ -0,0 +1,2 @@
+@@ -48,6 +48,6 @@ diff -u /dev/null path1/file.txt
+ +b
+ EOF
+ 
+-diff -u expected actual || exit 1
++${DIFF} -u expected actual || exit 1
+ 
+ exit 0
+diff --git a/tests/combine-devnull/run-test b/tests/combine-devnull/run-test
+index fa3a8945..42ef3532 100755
+--- a/tests/combine-devnull/run-test
++++ b/tests/combine-devnull/run-test
+@@ -27,7 +27,7 @@ EOF
+ 
+ # Expected combined output should be:
+ cat << EOF > expected
+-diff -u /dev/null b/txt
++${DIFF} -u /dev/null b/txt
+ --- /dev/null
+ +++ b/txt
+ @@ -0,0 +1,2 @@
+@@ -40,7 +40,7 @@ ${COMBINEDIFF} patch1 patch2 2>errors >actual || exit 1
+ [ -s errors ] && exit 1
+ 
+ # Compare the actual output with expected
+-diff -u expected actual || exit 1
++${DIFF} -u expected actual || exit 1
+ 
+ # Test that the combined patch actually works
+ rm -f txt
+@@ -49,6 +49,6 @@ cat << EOF > expected_result
+ a
+ b
+ EOF
+-diff -u expected_result txt || exit 1
++${DIFF} -u expected_result txt || exit 1
+ 
+ exit 0
+diff --git a/tests/combine4/run-test b/tests/combine4/run-test
+index db1408a3..95d6859f 100755
+--- a/tests/combine4/run-test
++++ b/tests/combine4/run-test
+@@ -39,7 +39,7 @@ ${COMBINEDIFF} -p1 first.patch second.patch 2>errors >combined.patch || exit 1
+ # Check that the combined patch has the correct header format
+ head -3 combined.patch > header
+ cat << EOF > expected
+-diff -u a/file.c b/file.c
++${DIFF} -u a/file.c b/file.c
+ --- a/file.c
+ +++ b/file.c
+ EOF
+diff --git a/tests/combine5/run-test b/tests/combine5/run-test
+index 35cbedcc..e6a8d62d 100755
+--- a/tests/combine5/run-test
++++ b/tests/combine5/run-test
+@@ -26,7 +26,7 @@ EOF
+ 
+ # Expected combined output (should auto-detect -p1)
+ cat << EOF > expected
+-diff -u /dev/null b/src/deep/nested/file.c
++${DIFF} -u /dev/null b/src/deep/nested/file.c
+ --- /dev/null
+ +++ b/src/deep/nested/file.c
+ @@ -0,0 +1,3 @@
+@@ -40,6 +40,6 @@ ${COMBINEDIFF} patch1 patch2 2>errors >actual || exit 1
+ [ -s errors ] && exit 1
+ 
+ # Compare the actual output with expected
+-diff -u expected actual || exit 1
++${DIFF} -u expected actual || exit 1
+ 
+ exit 0
+diff --git a/tests/combine6/run-test b/tests/combine6/run-test
+index 52cb2a84..373f7e3d 100755
+--- a/tests/combine6/run-test
++++ b/tests/combine6/run-test
+@@ -30,6 +30,6 @@ ${COMBINEDIFF} patch1 patch2 2>errors >actual || exit 1
+ [ -s errors ] && exit 1
+ 
+ # Expected combined output should be empty (create then delete = no change)
+-diff -u /dev/null actual || exit 1
++${DIFF} -u /dev/null actual || exit 1
+ 
+ exit 0
+diff --git a/tests/comma/run-test b/tests/comma/run-test
+index cba91cd3..3ebef6f1 100755
+--- a/tests/comma/run-test
++++ b/tests/comma/run-test
+@@ -25,7 +25,7 @@ EOF
+ ( for f in file xyzzy
+   do
+     printf "diff -up dir/$f.orig dir/$f\n"
+-    diff -up dir/$f.orig dir/$f
++    ${DIFF} -up dir/$f.orig dir/$f
+   done) > patch1
+ 
+ ${INTERDIFF} patch1 patch1 2>errors > patch1-2 || exit 1
+diff --git a/tests/flipdiff-devnull/run-test b/tests/flipdiff-devnull/run-test
+index 8f268da7..31178e12 100755
+--- a/tests/flipdiff-devnull/run-test
++++ b/tests/flipdiff-devnull/run-test
+@@ -46,6 +46,6 @@ ${FLIPDIFF} patch1 patch2 2>errors >actual || exit 1
+ [ -s errors ] && exit 1
+ 
+ # Compare the actual output with expected
+-diff -u expected actual || exit 1
++${DIFF} -u expected actual || exit 1
+ 
+ exit 0
+diff --git a/tests/gendiff1/run-test b/tests/gendiff1/run-test
+index bd9f6896..7a731c65 100755
+--- a/tests/gendiff1/run-test
++++ b/tests/gendiff1/run-test
+@@ -20,11 +20,11 @@ EOF
+ cp abc dir/file
+ # "gendiff dir .orig" without requiring gendiff:
+ (printf "diff -up dir/file.orig dir/file\n"
+- diff -up dir/file.orig dir/file) > patch1
++ ${DIFF} -up dir/file.orig dir/file) > patch1
+ 
+ cp abd dir/file
+ (printf "diff -up dir/file.orig dir/file\n"
+- diff -up dir/file.orig dir/file) > patch2
++ ${DIFF} -up dir/file.orig dir/file) > patch2
+ 
+ ${INTERDIFF} patch1 patch2 2>errors > patch1-2 || exit 1
+ [ -s errors ] && exit 1
+diff --git a/tests/gendiff2/run-test b/tests/gendiff2/run-test
+index e1aa19cc..96c45f4e 100755
+--- a/tests/gendiff2/run-test
++++ b/tests/gendiff2/run-test
+@@ -20,12 +20,12 @@ EOF
+ cp abc dir/file
+ # "gendiff dir .orig" without requiring gendiff:
+ (printf "diff -up dir/file.orig dir/file\n"
+- diff -up dir/file.orig dir/file) > patch1
++ ${DIFF} -up dir/file.orig dir/file) > patch1
+ 
+ cp abd dir/file
+ mv dir/file.orig dir/file.old
+ (printf "diff -up dir/file.old dir/file\n"
+- diff -up dir/file.old dir/file) > patch2
++ ${DIFF} -up dir/file.old dir/file) > patch2
+ 
+ ${INTERDIFF} patch1 patch2 2>errors > patch1-2 || exit 1
+ [ -s errors ] && exit 1
+diff --git a/tests/interdiff-color-context/run-test b/tests/interdiff-color-context/run-test
+index dbd3da1a..df43a9a2 100755
+--- a/tests/interdiff-color-context/run-test
++++ b/tests/interdiff-color-context/run-test
+@@ -85,7 +85,7 @@ if [ $baseline_exit -eq 0 ]; then
+     sed 's/\x1b\[[0-9;]*m//g' color.out > color_stripped.out
+ 
+     # The semantic content should be equivalent
+-    if ! diff baseline.out color_stripped.out >/dev/null 2>&1; then
++    if ! ${DIFF} baseline.out color_stripped.out >/dev/null 2>&1; then
+         echo "ERROR: --color option changes interdiff semantic output"
+         echo "This indicates the color implementation interferes with diff processing"
+         echo
+@@ -96,7 +96,7 @@ if [ $baseline_exit -eq 0 ]; then
+         cat color_stripped.out
+         echo
+         echo "=== Difference ==="
+-        diff baseline.out color_stripped.out || true
++        ${DIFF} baseline.out color_stripped.out || true
+         exit 1
+     fi
+ fi
+diff --git a/tests/interdiff-devnull/run-test b/tests/interdiff-devnull/run-test
+index 58d5b969..6f0b87b4 100755
+--- a/tests/interdiff-devnull/run-test
++++ b/tests/interdiff-devnull/run-test
+@@ -29,7 +29,7 @@ EOF
+ # Expected interdiff output (should auto-detect -p1)
+ # This shows what needs to change to go from patch1's result to patch2's result
+ cat << EOF > expected
+-diff -u b/newfile.txt a/newfile.txt
++${DIFF} -u b/newfile.txt a/newfile.txt
+ --- b/newfile.txt
+ +++ a/newfile.txt
+ @@ -1,3 +1,4 @@
+@@ -44,6 +44,6 @@ ${INTERDIFF} patch1 patch2 2>errors >actual || exit 1
+ [ -s errors ] && exit 1
+ 
+ # Compare the actual output with expected
+-diff -u expected actual || exit 1
++${DIFF} -u expected actual || exit 1
+ 
+ exit 0
+diff --git a/tests/interdiff-patch2-headers/run-test b/tests/interdiff-patch2-headers/run-test
+index 5fcaf6cb..3e53ba8c 100755
+--- a/tests/interdiff-patch2-headers/run-test
++++ b/tests/interdiff-patch2-headers/run-test
+@@ -32,7 +32,7 @@ EOF
+ # Expected interdiff output
+ # This shows the difference between changing "two" to "TWO" vs "2"
+ cat << EOF > expected
+-diff -u b/file.txt b/file.txt
++${DIFF} -u b/file.txt b/file.txt
+ --- b/file.txt
+ +++ b/file.txt
+ @@ -1,3 +1,3 @@
+@@ -49,6 +49,6 @@ ${INTERDIFF} patch1 patch2 2>errors >actual || exit 1
+ [ -s errors ] && exit 1
+ 
+ # Compare the actual output with expected
+-diff -u expected actual || exit 1
++${DIFF} -u expected actual || exit 1
+ 
+ exit 0
+diff --git a/tests/interdiff-reverse-issue18/run-test b/tests/interdiff-reverse-issue18/run-test
+index cfe264ed..954429b3 100755
+--- a/tests/interdiff-reverse-issue18/run-test
++++ b/tests/interdiff-reverse-issue18/run-test
+@@ -48,7 +48,7 @@ class TestClass {
+ EOF
+ 
+ # Create forward patch (file1.php -> file2.php)
+-diff -u file1.php file2.php > forward.patch
++${DIFF} -u file1.php file2.php > forward.patch
+ 
+ # Generate reversed patch using interdiff with /dev/null
+ ${INTERDIFF} forward.patch /dev/null > reversed.patch 2>errors || exit 1
+@@ -71,14 +71,14 @@ if [ $? -ne 0 ]; then
+ fi
+ 
+ # Check if the result matches the original file1.php
+-if ! diff -q file1.php test_file.php > /dev/null; then
++if ! ${DIFF} -q file1.php test_file.php > /dev/null; then
+     echo "ERROR: Simple reversed patch did not produce the original file" >&2
+     echo "Expected (file1.php):" >&2
+     cat file1.php >&2
+     echo "Got (test_file.php after applying reversed patch):" >&2
+     cat test_file.php >&2
+     echo "Differences:" >&2
+-    diff -u file1.php test_file.php >&2
++    ${DIFF} -u file1.php test_file.php >&2
+     exit 1
+ fi
+ 
+@@ -205,7 +205,7 @@ function new_helper($input) {
+ EOF
+ 
+ # Create forward patch for complex files
+-diff -u complex_orig.php complex_modified.php > complex_forward.patch
++${DIFF} -u complex_orig.php complex_modified.php > complex_forward.patch
+ 
+ # Generate reversed patch using interdiff with /dev/null
+ ${INTERDIFF} complex_forward.patch /dev/null > complex_reversed.patch 2>complex_errors || exit 1
+@@ -228,14 +228,14 @@ if [ $? -ne 0 ]; then
+ fi
+ 
+ # Check if the result matches the original complex_orig.php
+-if ! diff -q complex_orig.php complex_test.php > /dev/null; then
++if ! ${DIFF} -q complex_orig.php complex_test.php > /dev/null; then
+     echo "ERROR: Complex reversed patch did not produce the original file" >&2
+     echo "Expected (complex_orig.php):" >&2
+     cat complex_orig.php >&2
+     echo "Got (complex_test.php after applying reversed patch):" >&2
+     cat complex_test.php >&2
+     echo "Differences:" >&2
+-    diff -u complex_orig.php complex_test.php >&2
++    ${DIFF} -u complex_orig.php complex_test.php >&2
+     exit 1
+ fi
+ 
+@@ -252,7 +252,7 @@ ${PATCH} -p0 forward_test.php < forward.patch 2>/dev/null
+ ${PATCH} -p0 forward_test.php < reversed.patch 2>/dev/null
+ 
+ # This should match the original
+-if ! diff -q file1.php forward_test.php > /dev/null; then
++if ! ${DIFF} -q file1.php forward_test.php > /dev/null; then
+     echo "ERROR: Forward + reversed patch sequence did not return to original" >&2
+     echo "Expected (file1.php):" >&2
+     cat file1.php >&2
+@@ -290,7 +290,7 @@ section2_line3
+ EOF
+ 
+ # Create the forward patch
+-diff -u simple_orig.txt simple_modified.txt > simple_multi_hunk.patch
++${DIFF} -u simple_orig.txt simple_modified.txt > simple_multi_hunk.patch
+ 
+ # Generate reversed patch using interdiff with /dev/null
+ ${INTERDIFF} --quiet simple_multi_hunk.patch /dev/null > simple_reversed.patch 2>simple_errors || {
+@@ -318,14 +318,14 @@ ${PATCH} -p0 test_simple_reversed.txt < simple_reversed.patch 2>simple_patch_err
+ }
+ 
+ # Check if the result matches the original
+-if ! diff -q simple_orig.txt test_simple_reversed.txt > /dev/null; then
++if ! ${DIFF} -q simple_orig.txt test_simple_reversed.txt > /dev/null; then
+     echo "ERROR: Multi-hunk reversed patch did not correctly restore original file" >&2
+     echo "Expected:" >&2
+     cat simple_orig.txt >&2
+     echo "Got:" >&2
+     cat test_simple_reversed.txt >&2
+     echo "Differences:" >&2
+-    diff -u simple_orig.txt test_simple_reversed.txt >&2
++    ${DIFF} -u simple_orig.txt test_simple_reversed.txt >&2
+     exit 1
+ fi
+ 
+diff --git a/tests/linux-2.2.17-pre4-5/run-test b/tests/linux-2.2.17-pre4-5/run-test
+index 1b564957..b01a02ff 100755
+--- a/tests/linux-2.2.17-pre4-5/run-test
++++ b/tests/linux-2.2.17-pre4-5/run-test
+@@ -104,4 +104,4 @@ ${INTERDIFF} patch1 patch2 2>errors > patch1-2 || exit 1
+ cd new1
+ ${PATCH} < ../patch1-2 || exit 1
+ cd ..
+-diff -ur new1 new2 || exit 1
++${DIFF} -ur new1 new2 || exit 1
+diff --git a/tests/lscontext1/run-test b/tests/lscontext1/run-test
+index 908eccf4..88124ef8 100755
+--- a/tests/lscontext1/run-test
++++ b/tests/lscontext1/run-test
+@@ -11,9 +11,9 @@ cp file1.orig file2.orig
+ cp file1 file2
+ cp file1.orig file3.orig
+ cp file1 file3
+-diff -c file1.orig file1 > diff
+-diff -c file2.orig file2 >> diff
+-diff -c file3.orig file3 >> diff
++${DIFF} -c file1.orig file1 > diff
++${DIFF} -c file2.orig file2 >> diff
++${DIFF} -c file3.orig file3 >> diff
+ 
+ ${LSDIFF} diff 2>errors >index || exit 1
+ [ -s errors ] && exit 1
+diff --git a/tests/nodate/run-test b/tests/nodate/run-test
+index 0b5fdf78..161a396c 100755
+--- a/tests/nodate/run-test
++++ b/tests/nodate/run-test
+@@ -20,7 +20,7 @@ EOF
+ ${INTERDIFF} -U0 patch1 patch2 2>errors > patch1-2 || exit 1
+ [ -s errors ] && exit 1
+ cat << EOF | cmp - patch1-2 || exit 1
+-diff -U0 file file
++${DIFF} -U0 file file
+ --- file
+ +++ file	Nov 27 2001
+ @@ -36 +36 @@
+diff --git a/tests/trimlast1/run-test b/tests/trimlast1/run-test
+index 45e40828..f7524ced 100755
+--- a/tests/trimlast1/run-test
++++ b/tests/trimlast1/run-test
+@@ -41,7 +41,7 @@ ${INTERDIFF} patch1 patch2 > patch1-2 2>errors || exit 1
+ [ -s errors ] && exit 1
+ 
+ cat << EOF | cmp - patch1-2 || exit 1
+-diff -u file file
++${DIFF} -u file file
+ --- file
+ +++ file
+ @@ -6,3 +6,4 @@
+diff --git a/tests/trimlast2/run-test b/tests/trimlast2/run-test
+index 1c6fd276..a1e1c7a9 100755
+--- a/tests/trimlast2/run-test
++++ b/tests/trimlast2/run-test
+@@ -35,7 +35,7 @@ ${COMBINEDIFF} patch1 patch2 > patch12 2>errors || exit 1
+ [ -s errors ] && exit 1
+ 
+ cat << EOF | cmp - patch12 || exit 1
+-diff -u file.orig file
++${DIFF} -u file.orig file
+ --- file.orig
+ +++ file
+ @@ -1,4 +1,4 @@
+diff --git a/tests/unline1/run-test b/tests/unline1/run-test
+index 9569c70f..664d6257 100755
+--- a/tests/unline1/run-test
++++ b/tests/unline1/run-test
+@@ -25,7 +25,7 @@ ${INTERDIFF} patch1 patch2 > patch1-2 2>errors || exit 1
+ [ -s errors ] && exit 1
+ 
+ cmp - patch1-2 << EOF || exit 1
+-diff -u file file
++${DIFF} -u file file
+ --- file
+ +++ file
+ @@ -1 +1 @@
