@@ -1,0 +1,14 @@
+Keep the existing server-auth test socket path within the libdbus limit
+when TMPDIR points inside a Userland workspace. Test assertions are unchanged.
+
+--- a/gio/tests/gdbus-server-auth.c
++++ b/gio/tests/gdbus-server-auth.c
+@@ -292,7 +292,7 @@ do_test_server_auth (InteropFlags flags)
+ #ifdef G_OS_UNIX
+       gchar *escaped;
+ 
+-      tmpdir = g_dir_make_tmp ("gdbus-server-auth-XXXXXX", &error);
++      tmpdir = g_dir_make_tmp ("gdbus-XXXXXX", &error);
+       g_assert_no_error (error);
+       escaped = g_dbus_address_escape_value (tmpdir);
+       listenable_address = g_strdup_printf ("unix:%s=%s",

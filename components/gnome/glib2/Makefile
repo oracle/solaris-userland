@@ -118,11 +118,20 @@ COMPONENT_TEST_MASTER = \
 # Keep running these tests, but do not let their volatile pass/fail status
 # make the master comparison fail under BOB load.
 COMPONENT_TEST_TRANSFORMS += \
+        '-e "/^[^ ]* - glib:/ { s@ - glib:@ / @; s@^@glib:@; }"' \
+        '-e "s/^Skipped:[[:space:]]*/Skipped:            /"' \
         '-e "s/[[:space:]][0-9][0-9]* subtests passed//"' \
         '-e "s@^glib:glib+core / mainloop[[:space:]].*@glib:glib+core / mainloop                                              VARIABLE@"' \
         '-e "s@^glib:glib+core / mappedfile[[:space:]].*@glib:glib+core / mappedfile                                            VARIABLE@"' \
         '-e "/^Ok:/d"' \
         '-e "/^Fail:/d"'
+
+# Newer Meson omits these zero-valued summary fields. Keep comparing every
+# individual test result and any nonzero summary values.
+COMPONENT_TEST_COMPARE_CMD += \
+        -I '^Expected Fail:[[:space:]]*0$$' \
+        -I '^Unexpected Pass:[[:space:]]*0$$' \
+        -I '^Timeout:[[:space:]]*0$$'
 
 CBE_PACKAGES += $(PERL_PKG)
 CBE_PACKAGES += data/docbook/docbook-dtds
