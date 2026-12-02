@@ -1,0 +1,75 @@
+Store the IBus registry cache in little-endian order so x86 and SPARC
+can share it. Bump the cache version to regenerate old native-endian
+files and use 64-bit GVariant mtime arguments on both ABIs.
+
+Developed in-house.
+Upstream issue: https://github.com/ibus/ibus/issues/2993
+
+--- ibus-1.5.29-rc2.orig/src/ibusregistry.c
++++ ibus-1.5.29-rc2/src/ibusregistry.c
+@@ -33,7 +33,8 @@
+ #include "ibusregistry.h"
+ 
+ #define IBUS_CACHE_MAGIC 0x49425553 /* "IBUS" */
+-#define IBUS_CACHE_VERSION 0x00010522
++/* This version stores the GVariant payload in little-endian order. */
++#define IBUS_CACHE_VERSION 0x00020000
+ 
+ enum {
+     CHANGED,
+@@ -361,6 +362,13 @@
+         return FALSE;
+     }
+ 
++#if G_BYTE_ORDER == G_BIG_ENDIAN
++    {
++        GVariant *native = g_variant_byteswap (variant);
++        g_variant_unref (variant);
++        variant = native;
++    }
++#endif
+     ibus_registry_deserialize (registry, variant);
+     g_variant_unref (variant);
+     g_free (contents);
+@@ -451,6 +459,13 @@
+     g_free (cachedir);
+ 
+     variant = ibus_serializable_serialize (IBUS_SERIALIZABLE (registry));
++#if G_BYTE_ORDER == G_BIG_ENDIAN
++    {
++        GVariant *little_endian = g_variant_byteswap (variant);
++        g_variant_unref (variant);
++        variant = little_endian;
++    }
++#endif
+     length = 8 + g_variant_get_size (variant);
+     p = contents = g_slice_alloc (length);
+ 
+--- ibus-1.5.29-rc2.orig/src/ibusobservedpath.c
++++ ibus-1.5.29-rc2/src/ibusobservedpath.c
+@@ -96,7 +96,7 @@
+     g_return_val_if_fail (retval, FALSE);
+ 
+     g_variant_builder_add (builder, "s", path->path);
+-    g_variant_builder_add (builder, "x", path->mtime);
++    g_variant_builder_add (builder, "x", (gint64) path->mtime);
+ 
+     if (!priv->file_hash_list) {
+         g_variant_builder_add (builder, "u", 0);
+@@ -117,13 +117,15 @@
+     IBusObservedPathPrivate *priv = IBUS_OBSERVED_PATH_GET_PRIVATE (path);
+     gint retval;
+     guint i, length = 0;
++    gint64 mtime;
+ 
+     retval = IBUS_SERIALIZABLE_CLASS (ibus_observed_path_parent_class)->
+             deserialize ((IBusSerializable *)path, variant);
+     g_return_val_if_fail (retval, 0);
+ 
+     ibus_g_variant_get_child_string (variant, retval++, &path->path);
+-    g_variant_get_child (variant, retval++, "x", &path->mtime);
++    g_variant_get_child (variant, retval++, "x", &mtime);
++    path->mtime = mtime;
+ 
+     if (g_variant_n_children (variant) < retval + 2)
+         return retval;
