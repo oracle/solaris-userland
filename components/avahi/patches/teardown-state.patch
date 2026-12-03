@@ -1,0 +1,15 @@
+Prevent host record registration from completing during server teardown.
+Submitted upstream: https://github.com/avahi/avahi/issues/571#issuecomment-7338524670
+
+--- a/avahi-core/server.c
++++ b/avahi-core/server.c
+@@ -1523,6 +1523,9 @@
+ 
+ void avahi_server_free(AvahiServer* s) {
+     assert(s);
++
++    /* Prevent a transition to RUNNING as pending probes are removed. */
++    s->state = AVAHI_SERVER_INVALID;
+ 
+     /* Remove all browsers */
+ 
