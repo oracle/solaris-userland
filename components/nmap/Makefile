@@ -1,4 +1,4 @@
-
+#
 # CDDL HEADER START
 #
 # The contents of this file are subject to the terms of the
@@ -23,19 +23,17 @@
 # Copyright (c) 2011, 2026, Oracle and/or its affiliates.
 #
 BUILD_BITS= 64
-# Can't use the Studio compilers as they don't support the GNU 
-# __attribute__ extension
 include ../../make-rules/shared-macros.mk
 
 COMPONENT_NAME=         nmap
-COMPONENT_VERSION=      7.95
+COMPONENT_VERSION=      7.993
 COMPONENT_PROJECT_URL=  https://nmap.org/
 COMPONENT_ARCHIVE=      $(COMPONENT_SRC).tgz
 COMPONENT_ARCHIVE_HASH= \
-    sha256:015edd0091e5b017a891479ff276ca38fd50a98f7a87ea2c20664c2c5e384330
+    sha256:b9477f6208cd67f6de6d0b58cecd61284947f9728b9b3d446bfa6030da088027
 COMPONENT_ARCHIVE_URL=  $(COMPONENT_PROJECT_URL)dist/$(COMPONENT_ARCHIVE)
 COMPONENT_ANITYA_ID=	2096
-COMPONENT_BAID=		166796
+COMPONENT_BAID=		470526
 
 include $(WS_MAKE_RULES)/common.mk
 
@@ -45,6 +43,10 @@ CLONEY = echo
 COMPONENT_PRE_CONFIGURE_ACTION = $(CP) -rp $(SOURCE_DIR)/. $(@D)
 
 CONFIGURE_OPTIONS  +=   LIBS="$(LIBSOCKET) $(LIBNSL)"
+
+# Use Solaris DLPI rather than the mistakenly selected BSD/BPF eth_get().
+# This was reported here: https://github.com/ofalk/libdnet/issues/119
+CONFIGURE_ENV += ac_cv_dnet_bsd_bpf=no
 
 # Fix 64-bit linking via compiler.
 LDFLAGS += $(CC_BITS)
@@ -75,6 +77,7 @@ COMPONENT_TEST_TRANSFORMS += -E \
 	'-e "s|Nmap .* \\( https://nmap.org \\) at .*\\$$|Nmap VERSION ( https://nmap.org ) at DATETIME|g" ' \
 	'-e "/Initiating NSE at .*/d" ' '-e "/Completed NSE at .*/d" ' \
 	'-e "s|scanned in (.*) seconds|scanned in TIME seconds|g" ' \
+	'-e "s|max memory allocated (.*)|max memory allocated MEMORY|g" ' \
 	'-e "/ WARNING **/d" ' '-e "/warnings\.warn/d" ' '-e "/cc1plus: note/d" ' \
 	'-e "/\/usr\/gcc\/[0-9]+\/bin\/gcc/d" ' '-e "/\/usr\/gcc\/[0-9]+\/bin\/g\+\+/d" '
 

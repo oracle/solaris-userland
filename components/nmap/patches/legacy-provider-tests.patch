@@ -4,9 +4,9 @@ that need it are skipped.
 
 Can be offered upstream.
 
---- nmap-7.95/nse_openssl.cc
-+++ nmap-7.95/nse_openssl.cc
-@@ -379,6 +379,17 @@ static int l_supported_ciphers(lua_State
+--- nmap-7.991/nse_openssl.cc
++++ nmap-7.991/nse_openssl.cc
+@@ -402,6 +402,17 @@ static int l_supported_ciphers(lua_State
    return 1;
  }
  
@@ -24,7 +24,7 @@ Can be offered upstream.
  static int l_encrypt(lua_State *L) /** encrypt( string algorithm, string key, string iv, string data, bool padding = false ) */
  {
    const char *algorithm = luaL_checkstring( L, 1 );
-@@ -575,6 +586,7 @@ static const struct luaL_Reg openssllib[
+@@ -600,6 +611,7 @@ static const struct luaL_Reg openssllib[
    { "DES_string_to_key", l_DES_string_to_key },
    { "supported_digests", l_supported_digests },
    { "supported_ciphers", l_supported_ciphers },
@@ -32,8 +32,8 @@ Can be offered upstream.
    { NULL, NULL }
  };
  
---- nmap-7.95/nselib/unittest.lua
-+++ nmap-7.95/nselib/unittest.lua
+--- nmap-7.991/nselib/unittest.lua
++++ nmap-7.991/nselib/unittest.lua
 @@ -27,19 +27,15 @@ _ENV = stdnse.module("unittest", stdnse.
  
  local libs = {

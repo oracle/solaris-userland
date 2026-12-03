@@ -1,27 +1,76 @@
- alignment problems on SPARC. Based on similar fixes found at:
+Fix nping alignment problems on SPARC.
 
-  https://lists.debian.org/debian-sparc/2012/01/msg00012.html
+From upstream:
+https://github.com/nmap/nmap/pull/3614
+https://github.com/sparclinux/issues/issues/48
 
-and:
+From f8f1a362f79d0f529128dba8d206f494a15e5cb0 Mon Sep 17 00:00:00 2001
+From: Stian Halseth <stian@itx.no>
+Date: Tue, 17 Nov 2026 20:35:19 +0100
+Subject: [PATCH 1/2] nping: Use a size_t for the address length in atoIP()
 
-  https://www.winehq.org/pipermail/wine-patches/2011-February/098547.html
+atoIP() passes the address of an unsigned int to resolve() as a
+size_t *. On 64-bit systems resolve() stores 8 bytes there. That is 4
+bytes past the end of the variable.
 
-This change needs to be sent upstream.
+On SPARC the store also traps when the variable is only 4-byte
+aligned. nping --source-ip dies with a bus error on Linux and Solaris:
 
---- nmap-7.95/nping/nping.cc
-+++ nmap-7.95/nping/nping.cc
-@@ -104,6 +104,14 @@ int main(int argc, char *argv[] ){
-   ProbeMode prob;
-   NpingTarget *t=NULL;
+  $ nping --source-ip 127.0.0.1 --icmp -c 1 127.0.0.1
+  Bus error
+
+Use a size_t, as the other atoIP() overload does.
+---
+ nping/utils_net.cc | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/nping/utils_net.cc b/nping/utils_net.cc
+index ed2e747b19..816a40e85d 100644
+--- a/nping/utils_net.cc
++++ b/nping/utils_net.cc
+@@ -72,8 +72,8 @@ extern NpingOps o;
  
-+/*
-+ * 'ta 6' tells the kernel to synthesize any unaligned accesses this process
-+ * makes, instead of just signalling an error and terminating the process.
-+ */
-+#ifdef __sparc
-+    __asm("ta 6");
-+#endif
-+
-   /* Get current time */
-   tzset();
-   now = time(NULL);
+ int atoIP(const char *hostname, struct in_addr *dst){
+   struct sockaddr_in i;
+-  unsigned int stlen=0;
+-  if ( resolve(hostname, 0, (sockaddr_storage*)&i, (size_t *)&stlen , PF_INET) != 0 )
++  size_t stlen=0;
++  if ( resolve(hostname, 0, (sockaddr_storage*)&i, &stlen , PF_INET) != 0 )
+     return OP_FAILURE;
+   *dst=i.sin_addr;
+   return OP_SUCCESS;
+
+From ddaa6e0f12d95b10592a938343a39f98f92e6d6f Mon Sep 17 00:00:00 2001
+From: Stian Halseth <stian@itx.no>
+Date: Tue, 17 Nov 2026 20:35:20 +0100
+Subject: [PATCH 2/2] nse_zlib: Use a size_t for the input length in stream
+ writes
+
+lzstream_docompress() passes &s->zstream.avail_in to
+luaL_checklstring() as a size_t *. avail_in is a uInt. On 64-bit
+big-endian systems it gets the high half of the length, which is 0.
+Nothing written to a zlib.deflate() stream is compressed.
+
+On sparc64, 1400 bytes written to a deflate stream come out as an
+8-byte stream that decompresses to an empty string.
+
+Use a size_t local, as lzlib_compress() does.
+---
+ nse_zlib.cc | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/nse_zlib.cc b/nse_zlib.cc
+index 7a22e818e1..3f802fdbc6 100644
+--- a/nse_zlib.cc
++++ b/nse_zlib.cc
+@@ -636,7 +636,9 @@ static int lzstream_docompress(lua_State *L, lz_stream *s, int from, int to, int
+     }
+ 
+     for (arg = from; arg <= to; arg++) {
+-        s->zstream.next_in = (unsigned char*)luaL_checklstring(L, arg, (size_t*)&s->zstream.avail_in);
++        size_t avail_in;
++        s->zstream.next_in = (unsigned char*)luaL_checklstring(L, arg, &avail_in);
++        s->zstream.avail_in = avail_in;
+ 
+         do {
+             s->zstream.next_out = b;
