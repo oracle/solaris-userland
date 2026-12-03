@@ -1,0 +1,37 @@
+From upstream:
+https://github.com/ffi/ffi/issues/1079
+https://github.com/ffi/ffi/commit/6341c342ec84fc5fb1f459f59823e59c3ae1f267
+
+From 6341c342ec84fc5fb1f459f59823e59c3ae1f267 Mon Sep 17 00:00:00 2001
+From: KJ Tsanaktsidis <kj@kjtsanaktsidis.id.au>
+Date: Thu, 18 Apr 2024 11:41:07 +1000
+Subject: [PATCH] Add missing write barriers to StructLayout#initialize
+
+When setting fields on layout in struct_layout_initialize which
+contain Ruby VALUEs, we must do so through the RB_OBJ_WRITE macro
+because it the class is declared as write-barrier protected.
+---
+ ext/ffi_c/StructLayout.c | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/ext/ffi_c/StructLayout.c b/ext/ffi_c/StructLayout.c
+index 1e35458b2..7f03e15eb 100644
+--- a/ext/ffi_c/StructLayout.c
++++ b/ext/ffi_c/StructLayout.c
+@@ -488,13 +488,13 @@ struct_layout_initialize(VALUE self, VALUE fields, VALUE size, VALUE align)
+ 
+     TypedData_Get_Struct(self, StructLayout, &rbffi_struct_layout_data_type, layout);
+     layout->fieldCount = (int) RARRAY_LEN(fields);
+-    layout->rbFieldMap = rb_hash_new();
+-    layout->rbFieldNames = rb_ary_new2(layout->fieldCount);
++    RB_OBJ_WRITE(self, &layout->rbFieldMap, rb_hash_new());
++    RB_OBJ_WRITE(self, &layout->rbFieldNames, rb_ary_new2(layout->fieldCount));
+     layout->size = (int) FFI_ALIGN(NUM2INT(size),  NUM2INT(align));
+     layout->align = NUM2INT(align);
+     layout->fields = xcalloc(layout->fieldCount, sizeof(StructField *));
+     layout->ffiTypes = xcalloc(layout->fieldCount + 1, sizeof(ffi_type *));
+-    layout->rbFields = rb_ary_new2(layout->fieldCount);
++    RB_OBJ_WRITE(self, &layout->rbFields, rb_ary_new2(layout->fieldCount));
+     layout->referenceFieldCount = 0;
+     layout->base.ffiType->elements = layout->ffiTypes;
+     layout->base.ffiType->size = layout->size;

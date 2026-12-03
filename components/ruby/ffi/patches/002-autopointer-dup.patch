@@ -1,0 +1,32 @@
+Deny AutoPointer duplication, which can result in memory double-free.
+
+From upstream:
+https://github.com/ffi/ffi/issues/1155
+https://github.com/ffi/ffi/commit/22cf4458dede726c08e7e3738b96e3c743b5504c
+
+From 22cf4458dede726c08e7e3738b96e3c743b5504c Mon Sep 17 00:00:00 2001
+From: Lars Kanis <lars@greiz-reinsdorf.de>
+Date: Sun, 28 Dec 2025 21:58:40 +0100
+Subject: [PATCH] Deny duplication of AutoPointer
+
+It caused double free before.
+
+Fixes #1155
+
+diff --git a/lib/ffi/autopointer.rb b/lib/ffi/autopointer.rb
+index d93bc45a1..4dd6113a6 100644
+--- a/lib/ffi/autopointer.rb
++++ b/lib/ffi/autopointer.rb
+@@ -97,6 +97,12 @@ def initialize(ptr, proc=nil)
+       self
+     end
+ 
++    def dup
++      raise RuntimeError, "cannot duplicate FFI::AutoPointer"
++    end
++
++    alias clone dup
++
+     # @return [nil]
+     # Free the pointer.
+     def free
