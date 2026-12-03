@@ -67,6 +67,15 @@ COMPONENT_POST_UNPACK_ACTION += \
 	done;)
 	
 COMPONENT_TEST_MASTER = $(COMPONENT_TEST_RESULTS_DIR)/results-all.master
+# Meson versions differ in test name prefixes, alignment and zero totals.
+COMPONENT_TEST_TRANSFORMS += \
+        '-e "s/^tracker-miners://" ' \
+        '-e "s/[[:blank:]][[:blank:]]*/ /g" ' \
+        '-e "s/ $$//" ' \
+        '-e "/^Expected Fail: 0$$/d" ' \
+        '-e "/^Unexpected Pass: 0$$/d" ' \
+        '-e "/^Skipped: 0$$/d" ' \
+        '-e "/^Timeout: 0$$/d" '
 
 CBE_PACKAGES += library/desktop/search/tracker
 

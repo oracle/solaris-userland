@@ -1,0 +1,53 @@
+Backport upstream JPEG metadata length and first-match checks to the
+libexif and libiptcdata paths in 2.3.5. Keep the writeback URI alive until
+the error message has been constructed.
+Source: https://gitlab.gnome.org/GNOME/localsearch/-/commit/9906fd0df531a77968104fd8ac9158ea0fd93e95
+Source: https://gitlab.gnome.org/GNOME/localsearch/-/commit/ffc9be832a92ea570605a335655f32cac2eb385b
+
+--- a/src/tracker-extract/tracker-extract-jpeg.c
++++ b/src/tracker-extract/tracker-extract-jpeg.c
+@@ -226,13 +226,15 @@
+ 			len = marker->data_length;
+ 
+ #ifdef HAVE_LIBEXIF
+-			if (strncmp (EXIF_NAMESPACE, str, EXIF_NAMESPACE_LENGTH) == 0) {
++			if (!ed && len >= EXIF_NAMESPACE_LENGTH &&
++			    strncmp (EXIF_NAMESPACE, str, EXIF_NAMESPACE_LENGTH) == 0) {
+ 				ed = tracker_exif_new ((guchar *) marker->data, len, uri);
+ 			}
+ #endif /* HAVE_LIBEXIF */
+ 
+ #ifdef HAVE_EXEMPI
+-			if (strncmp (XMP_NAMESPACE, str, XMP_NAMESPACE_LENGTH) == 0) {
++			if (!xd && len >= XMP_NAMESPACE_LENGTH &&
++			    strncmp (XMP_NAMESPACE, str, XMP_NAMESPACE_LENGTH) == 0) {
+ 				xd = tracker_xmp_new (str + XMP_NAMESPACE_LENGTH,
+ 				                      len - XMP_NAMESPACE_LENGTH,
+ 				                      uri);
+@@ -245,7 +247,8 @@
+ 			str = (gchar*) marker->data;
+ 			len = marker->data_length;
+ #ifdef HAVE_LIBIPTCDATA
+-			if (len > 0 && strncmp (PS3_NAMESPACE, str, PS3_NAMESPACE_LENGTH) == 0) {
++			if (!id && len > PS3_NAMESPACE_LENGTH &&
++			    strncmp (PS3_NAMESPACE, str, PS3_NAMESPACE_LENGTH) == 0) {
+ 				offset = iptc_jpeg_ps3_find_iptc (str, len, &sublen);
+ 				if (offset > 0 && sublen > 0) {
+ 					id = tracker_iptc_new (str + offset, sublen, uri);
+--- a/src/tracker-writeback/tracker-writeback-file.c
++++ b/src/tracker-writeback/tracker-writeback-file.c
+@@ -68,13 +68,13 @@
+ 
+ 		uri = g_file_get_uri (file);
+ 		g_warning ("Could not create temporary file, file is not native: '%s'", uri);
+-		g_free (uri);
+ 
+ 		g_set_error (in_error,
+ 		             G_IO_ERROR,
+ 		             G_IO_ERROR_FAILED,
+ 		             "Could not create temporary file, file is not native: '%s'",
+ 		             uri);
++		g_free (uri);
+ 
+ 		return NULL;
+ 	}
