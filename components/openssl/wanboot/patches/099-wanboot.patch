@@ -287,22 +287,17 @@ Date:   Tue Jun 6 14:51:33 2023 +0200
 # crypto/init.c:
 # atexit() is not available during boot. Skip registering OPENSSL_cleanup()
 # for wanboot.
---- openssl-3.5.5/crypto/init.c
-+++ openssl-3.5.5/crypto/init.c
-@@ -109,11 +109,13 @@ DEFINE_RUN_ONCE_STATIC(ossl_init_registe
-     if (_onexit(win32atexit) == NULL)
-         return 0;
- #else
-+#ifndef _BOOT
+--- openssl-3.5.10/crypto/init.c
++++ openssl-3.5.10/crypto/init.c
+@@ -116,7 +116,7 @@
+      * deregistered when dlclose() is called, which can lead to crashes when
+      * the program exits and tries to call cleanup code from unmapped memory.
+      */
+-#else
++#elif !defined(_BOOT)
      if (atexit(OPENSSL_cleanup) != 0)
          return 0;
  #endif
- #endif
- #endif
-+#endif
- 
-     return 1;
- }
 
 
 # crypto/o_dir.c:
