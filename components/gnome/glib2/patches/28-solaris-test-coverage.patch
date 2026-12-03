@@ -27,7 +27,7 @@ it is probabilistic and unreliable under loaded BOB builders.
    'mappedfile' : {},
    'mapping' : {},
    'markup' : {},
-@@ -495,6 +497,7 @@ args: extra_args.get('args', []),
+@@ -531,6 +533,7 @@ args: extra_args.get('args', []),
      protocol : extra_args.get('protocol', test_protocol),
      depends : depends,
      env : local_test_env,
@@ -35,7 +35,7 @@ it is probabilistic and unreliable under loaded BOB builders.
      timeout : timeout,
      suite : suite,
      should_fail : extra_args.get('should_fail', false),
-@@ -616,13 +619,8 @@ 'test "$(pkg-config --variable=prefix gl
+@@ -675,13 +678,8 @@ 'test "$(pkg-config --variable=prefix gl
            get_option('prefix')),
          'test "$(pkg-config --variable=datadir glib-2.0)" = "@0@"'.format(
            prefix / get_option('datadir')),
@@ -67,7 +67,7 @@ it is probabilistic and unreliable under loaded BOB builders.
    /* Test that g_usleep(0) sleeps for less time than g_usleep(1). We can’t
 --- a/gio/tests/meson.build
 +++ b/gio/tests/meson.build
-@@ -268,8 +268,12 @@ 'gdbus-server-auth' : {},
+@@ -304,8 +304,12 @@ },
    }
  endif
  
@@ -81,7 +81,7 @@ it is probabilistic and unreliable under loaded BOB builders.
    gio_tests += {
      'debugcontroller' : {},
      'defaultvalue' : {'extra_sources' : [giotypefuncs_inc]},
-@@ -1309,7 +1313,7 @@ foreach binary: gio_binaries
+@@ -1437,7 +1441,7 @@ foreach binary: gio_binaries
      pkg_config_tests += [
        'test "$(pkg-config --variable=@0@ gio-2.0)" = "@1@"'.format(
          binary.underscorify(),
@@ -90,7 +90,7 @@ it is probabilistic and unreliable under loaded BOB builders.
      ]
    endforeach
  
-@@ -1317,7 +1321,7 @@ foreach binary: gio_multiarch_binaries
+@@ -1445,7 +1449,7 @@ foreach binary: gio_multiarch_binaries
      pkg_config_tests += [
        'test "$(pkg-config --variable=@0@ gio-2.0)" = "@1@"'.format(
          binary.underscorify(),
