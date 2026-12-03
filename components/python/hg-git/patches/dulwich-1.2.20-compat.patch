@@ -1,0 +1,31 @@
+1.2.17 moved check_ref_format from dulwich.repo to dulwich.refs.
+https://github.com/jelmer/dulwich/blob/dulwich-1.2.17/NEWS
+
+1.2.7 changed the output of the `hg verify` slightly, modify the
+test expectation accordingly.
+
+--- a/hggit/git_handler.py
++++ b/hggit/git_handler.py
+@@ -12,8 +12,9 @@
+ from dulwich.refs import (
+     LOCAL_BRANCH_PREFIX,
+     LOCAL_TAG_PREFIX,
++    check_ref_format,
+ )
+-from dulwich.repo import Repo, check_ref_format
++from dulwich.repo import Repo
+ from dulwich import client
+ from dulwich import config as dul_config
+ from dulwich import diff_tree
+--- a/tests/test-verify-fail.t
++++ b/tests/test-verify-fail.t
+@@ -84,7 +84,8 @@
+   abort: git repository is corrupt!
+   [255]
+   $ hg gverify
+-  abort: git equivalent 6dff77b710b6f0961ac0b6d91d85902195133d74 for rev 5c2eb98af3e2 is not a commit!
++  abort: git equivalent 6dff77b710b6f0961ac0b6d91d85902195133d74 for rev 5c2eb98af3e2 is corrupt!
++  (re-run with --traceback for details)
+   [255]
+   $ chmod +w .hg/git/objects/6d/ff77b710b6f0961ac0b6d91d85902195133d74
+   $ echo 42 > .hg/git/objects/6d/ff77b710b6f0961ac0b6d91d85902195133d74

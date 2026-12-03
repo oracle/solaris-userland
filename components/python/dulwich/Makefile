@@ -32,24 +32,24 @@ include ../../../make-rules/shared-macros.mk
 LD_SHARED_OPTIONS_Z_DEFS=
 
 COMPONENT_NAME=		dulwich
-COMPONENT_VERSION=	1.2.6
+COMPONENT_VERSION=	1.2.20
 COMPONENT_SRC=		$(COMPONENT_NAME)-$(COMPONENT_VERSION)
 COMPONENT_ARCHIVE=	$(COMPONENT_SRC).tar.gz
 COMPONENT_ARCHIVE_HASH=	\
-    sha256:405cfd53a99374ff03aacdd7a86d6a07615feca072ed69721f49ae2ebaa3eab4
+    sha256:28e1f48098d2cb157e722588466070cbefdfe8093c2a141c568b01362296c0f3
 COMPONENT_ARCHIVE_URL=	$(call pypi_url)
 COMPONENT_PROJECT_URL=	https://www.dulwich.io/
 COMPONENT_BUGDB=	python-mod/dulwich
 COMPONENT_ANITYA_ID=	6077
-COMPONENT_BAID=		393858
+COMPONENT_BAID=		460597
 
 # hash for vendored rust sources
 COMPONENT_ARCHIVE_HASH_crates = \
-	sha256:7a91321577bd50631c3629431faba88d47fab4f26ef9cbae5760c3ed834c01ca
+	sha256:ae2d31482177726e07337ad4d84e251613731e482354a5ff7ed0b3774933c166
 
 # This is necessary for vendored rust dependencies
 include $(WS_MAKE_RULES)/cargo-vendored.mk
-VENDORED_SOURCES_NAME = $(COMPONENT_SRC)-rust-sources.1
+VENDORED_SOURCES_NAME = $(COMPONENT_SRC)-rust-sources
 
 include $(WS_MAKE_RULES)/prep.mk
 include $(WS_MAKE_RULES)/pybuild.mk
