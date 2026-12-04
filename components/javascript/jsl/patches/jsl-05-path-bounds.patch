@@ -1,0 +1,16 @@
+Ensure that resolved path fits into the provided buffer.
+
+--- jsl-0.3.0/src/jsl.c
++++ jsl-0.3.0/src/jsl.c
+@@ -403,6 +403,11 @@ JSL_RealPath(const char *path, char *res
+     JS_smprintf_free(folder);
+ 
+     if (resolved) {
++        /* make sure enough space exists in the resolved buffer */
++        if (strlen(resolved) + 1 + strlen(file) > MAXPATHLEN) {
++            errno = ENAMETOOLONG;
++            return NULL;
++        }
+         char dirSeparator[] = { DEFAULT_DIRECTORY_SEPARATOR, 0 };
+         strcat(resolved, dirSeparator);
+         strcat(resolved, file);

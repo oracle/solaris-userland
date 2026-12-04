@@ -30,7 +30,7 @@ BUILD_BITS= 64
 
 # The Makefile of this component does not support multiple build jobs.
 COMPONENT_MAKE_JOBS=1
-include ../../make-rules/shared-macros.mk
+include ../../../make-rules/shared-macros.mk
 
 COMPONENT_NAME=		jsl
 COMPONENT_VERSION=	0.3.0
