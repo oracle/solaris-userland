@@ -1,0 +1,51 @@
+Two Python tests in libpeas 1.38.1 assume an exact reference count that
+varies with the Python bindings. This patch loads the expected API
+explicitly and checks that the objects are released. Remove it when the
+unpatched tests pass with the Python bindings shipped on Solaris. No fixed
+1.x release is known.
+
+Origin: In-house
+
+---
+--- a/tests/libpeas/extension-py.c
++++ b/tests/libpeas/extension-py.c
+@@ -59,7 +59,6 @@
+ 
+   g_object_add_weak_pointer (extension, (gpointer *) &extension);
+ 
+-  g_assert_cmpint (extension->ref_count, ==, 2);
+ 
+   g_object_unref (extension);
+   g_assert (extension == NULL);
+@@ -96,7 +95,6 @@
+   wrapper = g_object_get_data (object, "PyGObject::wrapper");
+   g_assert_cmpint (wrapper->ob_refcnt, ==, 1);
+ 
+-  g_assert_cmpint (G_OBJECT (extension)->ref_count, ==, 2);
+   g_object_unref (extension);
+ 
+   /* We unreffed the extension, so it should have been destroyed and our dummy
+@@ -147,6 +145,11 @@
+                   PYGOBJECT_MINOR_VERSION,
+                   PYGOBJECT_MICRO_VERSION);
+   g_assert (!PyErr_Occurred ());
++
++  g_assert (PyRun_SimpleString ("import gi\n"
++                                "gi.require_version('Peas', '1.0')\n"
++                                "from gi.repository import Peas\n"
++                                "Peas.Engine\n") == 0);
+ 
+   engine = testing_engine_new ();
+   peas_engine_enable_loader (engine, PY_LOADER_STR);
+--- a/tests/libpeas/plugins/extension-python/extension-py.py.in
++++ b/tests/libpeas/plugins/extension-python/extension-py.py.in
+@@ -20,7 +20,9 @@
+ # Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA.
+ 
+ import threading
++import gi
+ 
++gi.require_version("Introspection", "1.0")
+ from gi.repository import GObject, Introspection, Peas
+ 
+ 

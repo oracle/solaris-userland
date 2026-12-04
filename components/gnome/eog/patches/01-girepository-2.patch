@@ -1,0 +1,98 @@
+EOG 45.2 needs this patch to build with libpeas 1.38.1 and to let Python
+plugins find EOG's own API. EOG 50.0 already includes the build changes.
+When upgrading to 50.0 or later, remove this patch if the installed
+export-to-folder plugin loads without it.
+
+Origin: In-house
+
+--- a/meson.build
++++ b/meson.build
+@@ -205,7 +205,7 @@
+ # introspection support
+ enable_introspection = get_option('introspection')
+ if enable_introspection
+-  gir_dep = dependency('gobject-introspection-1.0', version: '>= 0.6.7')
++  gir_dep = dependency('girepository-2.0')
+ endif
+ config_h.set('HAVE_INTROSPECTION', enable_introspection)
+ 
+--- a/src/eog-plugin-engine.c
++++ b/src/eog-plugin-engine.c
+@@ -34,7 +34,7 @@
+ #include <glib/gi18n.h>
+ #include <glib.h>
+ #include <gio/gio.h>
+-#include <girepository.h>
++#include <girepository/girepository.h>
+ 
+ #define EOG_PLUGIN_DATA_DIR EOG_DATA_DIR G_DIR_SEPARATOR_S "plugins"
+ 
+@@ -82,14 +82,21 @@
+ 	EogPluginEngine *engine;
+ 	gchar *user_plugin_path;
+ 	gchar *private_path;
++	gchar *typelib_path;
+ 	const gchar * const * system_data_dirs;
+ 	GError *error = NULL;
++	GIRepository *repository = gi_repository_dup_default ();
+ 
+ 	private_path = g_build_filename (LIBDIR, "eog",
+ 					"girepository-1.0", NULL);
++	/* PyGObject needs this path when Python plugins import Eog. */
++	typelib_path = g_build_path (G_SEARCHPATH_SEPARATOR_S,
++	                             private_path, g_getenv ("GI_TYPELIB_PATH"), NULL);
++	g_setenv ("GI_TYPELIB_PATH", typelib_path, TRUE);
++	g_free (typelib_path);
+ 
+ 	/* This should be moved to libpeas */
+-	if (g_irepository_require (g_irepository_get_default (),
++	if (gi_repository_require (repository,
+ 				   "Peas", "1.0", 0, &error) == NULL)
+ 	{
+ 		g_warning ("Error loading Peas typelib: %s\n",
+@@ -98,7 +105,7 @@
+ 	}
+ 
+ 
+-	if (g_irepository_require (g_irepository_get_default (),
++	if (gi_repository_require (repository,
+ 				   "PeasGtk", "1.0", 0, &error) == NULL)
+ 	{
+ 		g_warning ("Error loading PeasGtk typelib: %s\n",
+@@ -107,7 +114,7 @@
+ 	}
+ 
+ 
+-	if (g_irepository_require_private (g_irepository_get_default (),
++	if (gi_repository_require_private (repository,
+ 					   private_path, "Eog", "3.0", 0,
+ 					   &error) == NULL)
+ 	{
+@@ -117,6 +124,7 @@
+ 	}
+ 
+ 	g_free (private_path);
++	g_clear_object (&repository);
+ 
+ 	engine = EOG_PLUGIN_ENGINE (g_object_new (EOG_TYPE_PLUGIN_ENGINE,
+ 						  NULL));
+--- a/src/main.c
++++ b/src/main.c
+@@ -27,7 +27,7 @@
+ #include "config.h"
+ #endif
+ #ifdef HAVE_INTROSPECTION
+-#include <girepository.h>
++#include <girepository/girepository.h>
+ #endif
+ 
+ #include "eog-application.h"
+@@ -102,7 +102,7 @@
+ 	 * Using gtk_get_option_group here initializes gtk during parsing */
+ 	g_option_context_add_group (ctx, gtk_get_option_group (FALSE));
+ #ifdef HAVE_INTROSPECTION
+-	g_option_context_add_group (ctx, g_irepository_get_option_group ());
++	g_option_context_add_group (ctx, gi_repository_get_option_group ());
+ #endif
+ 
+ 	if (!g_option_context_parse (ctx, &argc, &argv, &error)) {

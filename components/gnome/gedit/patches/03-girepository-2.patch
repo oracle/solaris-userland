@@ -1,0 +1,84 @@
+This patch lets gedit 41.0 build with libpeas 1.38.1 and keeps its Python
+plugins working. gedit 48.2 dropped Python plugin support. Keep the patch
+until the gedit upgrade provides replacements for the plugins Solaris
+ships, or we decide to retire them.
+
+Origin: In-house
+
+--- a/meson.build
++++ b/meson.build
+@@ -63,7 +63,7 @@
+ 
+ deps_basic_list = [
+   libgedit_public_deps,
+-  dependency('gobject-introspection-1.0'),
++  dependency('girepository-2.0'),
+ ]
+ 
+ # Configurations
+--- a/gedit/gedit-plugins-engine.c
++++ b/gedit/gedit-plugins-engine.c
+@@ -25,7 +25,7 @@
+ 
+ #include <string.h>
+ #include <glib/gi18n.h>
+-#include <girepository.h>
++#include <girepository/girepository.h>
+ #include "gedit-debug.h"
+ #include "gedit-dirs.h"
+ #include "gedit-settings.h"
+@@ -45,11 +45,11 @@
+ gedit_plugins_engine_init (GeditPluginsEngine *engine)
+ {
+ 	gchar *typelib_dir;
++	gchar *typelib_path;
+ 	GError *error = NULL;
++	GIRepository *repository = gi_repository_dup_default ();
+ 
+ 	gedit_debug (DEBUG_PLUGINS);
+-
+-	peas_engine_enable_loader (PEAS_ENGINE (engine), "python3");
+ 
+ 	engine->plugin_settings = g_settings_new ("org.gnome.gedit.plugins");
+ 
+@@ -57,8 +57,13 @@
+ 	typelib_dir = g_build_filename (gedit_dirs_get_gedit_lib_dir (),
+ 	                                "girepository-1.0",
+ 	                                NULL);
++	/* PyGObject needs this path when Python plugins import Gedit. */
++	typelib_path = g_build_path (G_SEARCHPATH_SEPARATOR_S,
++	                             typelib_dir, g_getenv ("GI_TYPELIB_PATH"), NULL);
++	g_setenv ("GI_TYPELIB_PATH", typelib_path, TRUE);
++	g_free (typelib_path);
+ 
+-	if (!g_irepository_require_private (g_irepository_get_default (),
++	if (!gi_repository_require_private (repository,
+ 	                                    typelib_dir, "Gedit", "3.0", 0, &error))
+ 	{
+ 		g_warning ("Could not load Gedit repository: %s", error->message);
+@@ -69,7 +74,7 @@
+ 	g_free (typelib_dir);
+ 
+ 	/* This should be moved to libpeas */
+-	if (!g_irepository_require (g_irepository_get_default (),
++	if (!gi_repository_require (repository,
+ 	                            "Peas", "1.0", 0, &error))
+ 	{
+ 		g_warning ("Could not load Peas repository: %s", error->message);
+@@ -77,13 +82,15 @@
+ 		error = NULL;
+ 	}
+ 
+-	if (!g_irepository_require (g_irepository_get_default (),
++	if (!gi_repository_require (repository,
+ 	                            "PeasGtk", "1.0", 0, &error))
+ 	{
+ 		g_warning ("Could not load PeasGtk repository: %s", error->message);
+ 		g_error_free (error);
+ 		error = NULL;
+ 	}
++	g_clear_object (&repository);
++	peas_engine_enable_loader (PEAS_ENGINE (engine), "python3");
+ 
+ 	peas_engine_add_search_path (PEAS_ENGINE (engine),
+ 	                             gedit_dirs_get_user_plugins_dir (),

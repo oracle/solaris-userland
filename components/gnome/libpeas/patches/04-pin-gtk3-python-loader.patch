@@ -1,0 +1,19 @@
+A Python plugin that imports GTK without specifying a version can load GTK
+4 into a running GTK 3 application. This patch makes the loader choose GTK
+3. Remove it when the applications and their plugins consistently select
+the same GTK version without it. Recheck when moving to libpeas 2.x.
+
+Origin: In-house
+
+--- a/loaders/python/peas-python-internal.py
++++ b/loaders/python/peas-python-internal.py
+@@ -24,6 +24,9 @@
+ import sys
+ import traceback
+ 
++import gi
++gi.require_version('Gtk', '3.0')
++
+ from gi.repository import GLib, GObject
+ 
+ 

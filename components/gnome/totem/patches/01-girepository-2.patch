@@ -1,0 +1,51 @@
+Totem 43.1 uses an older library interface to load its plugins. This patch
+switches it to the interface used by libpeas 1.38.1. Totem 43.2 still uses
+the old interface. Remove the patch when an upstream release builds
+without it and loads the installed opensubtitles plugin.
+
+Origin: In-house
+
+--- a/meson.build
++++ b/meson.build
+@@ -163,7 +163,7 @@
+ )
+ libgd_dep = libgd.get_variable('libgd_dep')
+ 
+-gir_dep = dependency('gobject-introspection-1.0', version: '>= 0.6.7')
++gir_dep = dependency('girepository-2.0')
+ 
+ # missing plugins support
+ easy_codec_option = get_option('enable-easy-codec-installation')
+--- a/src/plugins/totem-plugins-engine.c
++++ b/src/plugins/totem-plugins-engine.c
+@@ -35,7 +35,7 @@
+ 
+ #include <glib/gi18n.h>
+ #include <glib.h>
+-#include <girepository.h>
++#include <girepository/girepository.h>
+ #include <libpeas/peas-activatable.h>
+ #include <libpeas/peas-extension-set.h>
+ 
+@@ -95,15 +95,18 @@
+ 	char **paths;
+ 	guint i;
+ 	const GList *plugin_infos, *l;
++	GIRepository *repository;
+ 
+ 	if (G_LIKELY (engine != NULL))
+ 		return g_object_ref (engine);
+ 
+ 	g_return_val_if_fail (totem != NULL, NULL);
+ 
+-	g_irepository_require (g_irepository_get_default (), "Peas", "1.0", 0, NULL);
+-	g_irepository_require (g_irepository_get_default (), "PeasGtk", "1.0", 0, NULL);
+-	g_irepository_require (g_irepository_get_default (), "Totem", TOTEM_API_VERSION, 0, NULL);
++	repository = gi_repository_dup_default ();
++	gi_repository_require (repository, "Peas", "1.0", 0, NULL);
++	gi_repository_require (repository, "PeasGtk", "1.0", 0, NULL);
++	gi_repository_require (repository, "Totem", TOTEM_API_VERSION, 0, NULL);
++	g_clear_object (&repository);
+ 
+ 	paths = totem_get_plugin_paths ();
+ 

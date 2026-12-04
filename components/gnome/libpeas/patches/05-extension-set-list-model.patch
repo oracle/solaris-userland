@@ -1,0 +1,115 @@
+In libpeas 1.38.1, asking for an item in the list of loaded extensions can
+return NULL for a valid item and cause the application to crash. The
+upstream fix returns the extension object. Remove the backport when
+Solaris moves to libpeas 2.0.1 or later, which includes the fix.
+
+Origin: https://gitlab.gnome.org/GNOME/libpeas/-/commit/83f815e6996769f17e369860a6b0dfffeb8e9e32
+We added the Solaris regression test to check the object's lifetime.
+
+---
+--- a/libpeas/peas-extension-set.c
++++ b/libpeas/peas-extension-set.c
+@@ -834,11 +834,15 @@
+ {
+   PeasExtensionSet *set = PEAS_EXTENSION_SET (model);
+   PeasExtensionSetPrivate *priv = GET_PRIV (set);
++  ExtensionItem *item;
+ 
+   if (position >= priv->extensions.length)
+     return NULL;
+ 
+-  return g_object_ref (g_queue_peek_nth (&priv->extensions, position));
++  item = g_queue_peek_nth (&priv->extensions, position);
++  g_assert (item != NULL);
++
++  return g_object_ref (item->exten);
+ }
+ 
+ static GType
+--- a/tests/libpeas/extension-set.c
++++ b/tests/libpeas/extension-set.c
+@@ -431,6 +431,76 @@
+   g_assert (dispose_order == NULL);
+ }
+ 
++static void
++test_extension_set_list_model (PeasEngine *engine)
++{
++  PeasExtensionSet *set;
++  PeasPluginInfo *info;
++  PeasExtension *extension;
++  GListModel *model;
++  GObject *item;
++  GObject *held;
++  GObject *weak;
++  guint cycle, i;
++
++  set = testing_extension_set_new (engine, NULL);
++  model = G_LIST_MODEL (set);
++
++  g_assert (g_list_model_get_item_type (model) == G_TYPE_OBJECT);
++
++  for (cycle = 0; cycle < 2; ++cycle)
++    {
++      g_assert_cmpuint (g_list_model_get_n_items (model), ==,
++                        G_N_ELEMENTS (loadable_plugins));
++      g_assert (g_list_model_get_item (model,
++                                     G_N_ELEMENTS (loadable_plugins)) == NULL);
++      g_assert (g_list_model_get_item (model, G_MAXUINT) == NULL);
++
++      for (i = 0; i < G_N_ELEMENTS (loadable_plugins); ++i)
++        {
++          info = peas_engine_get_plugin_info (engine, loadable_plugins[i]);
++          extension = peas_extension_set_get_extension (set, info);
++          item = g_list_model_get_item (model, i);
++
++          g_assert (G_IS_OBJECT (item));
++          g_assert (PEAS_IS_ACTIVATABLE (item));
++          g_assert (g_type_is_a (G_OBJECT_TYPE (item),
++                                g_list_model_get_item_type (model)));
++          g_assert (item == G_OBJECT (extension));
++          g_object_unref (item);
++        }
++
++      held = g_list_model_get_item (model,
++                                    G_N_ELEMENTS (loadable_plugins) - 1);
++      g_assert (G_IS_OBJECT (held));
++      weak = held;
++      g_object_add_weak_pointer (held, (gpointer *) &weak);
++
++      for (i = G_N_ELEMENTS (loadable_plugins); i > 0; --i)
++        {
++          info = peas_engine_get_plugin_info (engine, loadable_plugins[i - 1]);
++          g_assert (peas_engine_unload_plugin (engine, info));
++          g_assert_cmpuint (g_list_model_get_n_items (model), ==, i - 1);
++          g_assert (g_list_model_get_item (model, i - 1) == NULL);
++        }
++
++      g_assert (G_IS_OBJECT (held));
++      g_assert (PEAS_IS_ACTIVATABLE (held));
++      g_object_unref (held);
++      g_assert (weak == NULL);
++
++      if (cycle == 0)
++        for (i = 0; i < G_N_ELEMENTS (loadable_plugins); ++i)
++          {
++            info = peas_engine_get_plugin_info (engine, loadable_plugins[i]);
++            g_assert (peas_engine_load_plugin (engine, info));
++            g_assert_cmpuint (g_list_model_get_n_items (model), ==, i + 1);
++          }
++    }
++
++  g_object_unref (set);
++}
++
+ int
+ main (int    argc,
+       char **argv)
+@@ -451,6 +521,7 @@
+   TEST ("extension-removed", extension_removed);
+ 
+   TEST ("get-extension", get_extension);
++  TEST ("list-model", list_model);
+ 
+   TEST ("call-valid", call_valid);
+   TEST ("call-invalid", call_invalid);
