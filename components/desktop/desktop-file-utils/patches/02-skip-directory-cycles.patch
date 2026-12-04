@@ -1,0 +1,178 @@
+Skip directory cycles when updating the desktop MIME cache.
+
+Compare opened directories by device and inode along the traversal path.
+Skip revisits to ancestors so aliases on other branches retain their
+distinct desktop file IDs. Bound traversal work per root, and preserve
+its existing cache on a traversal error or when the budget is exhausted.
+Skip entries that disappear or whose symbolic-link target is missing.
+
+Upstream report: https://gitlab.freedesktop.org/xdg/desktop-file-utils/-/work_items/79
+
+--- a/src/update-desktop-database.c
++++ b/src/update-desktop-database.c
+@@ -25,6 +25,7 @@
+  */
+ 
+ #include <config.h>
++#include <dirent.h>
+ #include <errno.h>
+ #include <fcntl.h>
+ #include <stdio.h>
+@@ -43,6 +44,7 @@
+ #define NAME "update-desktop-database"
+ #define CACHE_FILENAME "mimeinfo.cache"
+ #define TEMP_CACHE_FILENAME_PREFIX ".mimeinfo.cache.XXXXXX"
++#define MAX_SCAN_ENTRIES 100000
+ 
+ #define udd_print(...) if (!quiet) g_printerr (__VA_ARGS__)
+ #define udd_verbose_print(...) if (!quiet && verbose) g_printerr (__VA_ARGS__)
+@@ -60,6 +62,8 @@
+                                   GError     **error);
+ static void process_desktop_files (const char *desktop_dir,
+                                    const char *prefix,
++                                   GSList *ancestors,
++                                   guint *entries_left,
+                                    GError **error);
+ static void update_database (const char *desktop_dir, GError **error);
+ static const char ** get_default_search_path (void);
+@@ -181,44 +185,82 @@
+ static void
+ process_desktop_files (const char  *desktop_dir,
+                        const char  *prefix,
++                       GSList      *ancestors,
++                       guint       *entries_left,
+                        GError     **error)
+ {
+-  GError *process_error;
+-  GDir *dir;
+-  const char *filename;
+-
+-  process_error = NULL;
+-  dir = g_dir_open (desktop_dir, 0, &process_error);
+-
+-  if (process_error != NULL)
+-    {
+-      g_propagate_error (error, process_error);
+-      return;
+-    }
+-
+-  while ((filename = g_dir_read_name (dir)) != NULL)
+-    {
++  GError *process_error = NULL;
++  DIR *dir;
++  struct stat dir_info;
++  GSList current = { .data = &dir_info, .next = ancestors };
++  int saved_errno;
++
++  dir = opendir (desktop_dir);
++  if (!dir || fstat (dirfd (dir), &dir_info) < 0)
++    goto dir_error;
++
++  /* Only check ancestors, as aliases have distinct desktop file IDs. */
++  for (const GSList *link = ancestors; link != NULL; link = link->next)
++    {
++      const struct stat *ancestor = link->data;
++
++      if (dir_info.st_dev == ancestor->st_dev && dir_info.st_ino == ancestor->st_ino)
++        goto close_dir;
++    }
++
++  for (;;)
++    {
++      struct dirent *entry;
++      struct stat entry_info;
++      const char *filename;
+       char *full_path, *name;
+ 
++      errno = 0;
++      entry = readdir (dir);
++      if (entry == NULL)
++        {
++          if (errno != 0)
++            goto dir_error;
++          goto close_dir;
++        }
++
++      filename = entry->d_name;
++      if (strcmp (filename, ".") == 0 || strcmp (filename, "..") == 0)
++        continue;
++
++      if (*entries_left == 0)
++        {
++          g_set_error (error, G_FILE_ERROR, G_FILE_ERROR_FAILED,
++                       _("Directory entry limit exceeded while scanning \"%s\""),
++                       desktop_dir);
++          goto close_dir;
++        }
++      (*entries_left)--;
++
++      if (fstatat (dirfd (dir), filename, &entry_info, 0) < 0)
++        {
++          if (errno == ENOENT)
++            continue;
++          goto dir_error;
++        }
++
+       full_path = g_build_filename (desktop_dir, filename, NULL);
+ 
+-      if (g_file_test (full_path, G_FILE_TEST_IS_DIR))
++      if (S_ISDIR (entry_info.st_mode))
+         {
+           char *sub_prefix;
+ 
+           sub_prefix = g_strdup_printf ("%s%s-", prefix, filename);
+ 
+-          process_desktop_files (full_path, sub_prefix, &process_error);
++          process_desktop_files (full_path, sub_prefix, &current, entries_left,
++                                 &process_error);
+           g_free (sub_prefix);
+-
++          g_free (full_path);
+           if (process_error != NULL)
+             {
+-              udd_verbose_print (_("Could not process directory \"%s\": %s\n"),
+-                                 full_path, process_error->message);
+-              g_error_free (process_error);
+-              process_error = NULL;
++              g_propagate_error (error, process_error);
++              goto close_dir;
+             }
+-          g_free (full_path);
+           continue;
+         }
+       else if (!g_str_has_suffix (filename, ".desktop"))
+@@ -253,7 +295,17 @@
+       g_free (full_path);
+     }
+ 
+-  g_dir_close (dir);
++close_dir:
++  if (dir != NULL)
++    closedir (dir);
++  return;
++
++dir_error:
++  saved_errno = errno;
++  g_set_error (error, G_FILE_ERROR, g_file_error_from_errno (saved_errno),
++               _("Could not scan directory \"%s\": %s"),
++               desktop_dir, g_strerror (saved_errno));
++  goto close_dir;
+ }
+ 
+ static FILE *
+@@ -377,13 +429,14 @@
+                  GError     **error)
+ {
+   GError *update_error;
++  guint entries_left = MAX_SCAN_ENTRIES;
+ 
+   mime_types_map = g_hash_table_new_full (g_str_hash, g_str_equal,
+                                           (GDestroyNotify)g_free,
+                                           NULL);
+ 
+   update_error = NULL;
+-  process_desktop_files (desktop_dir, "", &update_error);
++  process_desktop_files (desktop_dir, "", NULL, &entries_left, &update_error);
+ 
+   if (update_error != NULL)
+     g_propagate_error (error, update_error);
