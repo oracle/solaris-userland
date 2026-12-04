@@ -1,0 +1,14 @@
+Allow time for a cold D-Bus service to start on SPARC before checking
+that both asynchronous connection callbacks have completed.
+
+--- a/tests/libtracker-sparql/tracker-sparql-test.c
++++ b/tests/libtracker-sparql/tracker-sparql-test.c
+@@ -304,7 +304,7 @@
+ 	 * never returns
+ 	 */
+ 	g_test_trap_subprocess ("/libtracker-sparql/tracker-sparql/nb237150/subprocess",
+-	                        G_USEC_PER_SEC * 2,
++	                        G_USEC_PER_SEC * 10,
+ 	                        G_TEST_SUBPROCESS_INHERIT_STDOUT |
+ 	                        G_TEST_SUBPROCESS_INHERIT_STDERR);
+ 

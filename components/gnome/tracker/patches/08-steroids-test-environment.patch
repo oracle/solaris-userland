@@ -1,0 +1,20 @@
+Give only steroids private cache, data and config directories.
+Preserve the existing sandboxes of the parallel functional tests.
+Local test isolation for Tracker 2.3.6.
+
+--- a/tests/meson.build
++++ b/tests/meson.build
+@@ -46,6 +46,13 @@
+   test_env.set('TRACKER_DB_ONTOLOGIES_DIR', join_paths(source_root, 'src', 'ontologies', 'nepomuk'))
+   test_env.set('LANG', 'en_US.UTF8')
+ 
++  if test_name == 'steroids'
++    steroids_home = join_paths(build_root, 'tests', 'tracker-steroids', 'test-home')
++    test_env.set('XDG_CACHE_HOME', join_paths(steroids_home, 'cache'))
++    test_env.set('XDG_DATA_HOME', join_paths(steroids_home, 'data'))
++    test_env.set('XDG_CONFIG_HOME', join_paths(steroids_home, 'config'))
++  endif
++
+   if test_requires_dbus
+     test (test_name, dbus_run_session,
+       env: test_env,

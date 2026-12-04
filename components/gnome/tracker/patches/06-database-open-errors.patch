@@ -1,0 +1,263 @@
+Propagate database open and WAL initialization errors before returning a usable
+database manager. Preserve the index and unclean-shutdown marker on open failure.
+Handle the error-capable helper at its checkpoint caller as well.
+Local fix for Tracker 2.3.6; not an upstream backport.
+Upstream issue: https://gitlab.gnome.org/GNOME/tinysparql/-/work_items/511
+
+--- a/src/libtracker-data/tracker-db-manager.c
++++ b/src/libtracker-data/tracker-db-manager.c
+@@ -131,6 +131,7 @@
+ struct _TrackerDBManager {
+ 	TrackerDBDefinition db;
+ 	gboolean locations_initialized;
++	gboolean initialized;
+ 	gchar *data_dir;
+ 	gchar *user_data_dir;
+ 	gchar *in_use_filename;
+@@ -156,7 +157,11 @@
+                                                                      GError             **error);
+ static void                db_remove_locale_file                    (TrackerDBManager    *db_manager);
+ 
+-static TrackerDBInterface * init_writable_db_interface              (TrackerDBManager *db_manager);
++static TrackerDBInterface * init_writable_db_interface              (TrackerDBManager  *db_manager,
++                                                                     GError           **error);
++static void                wal_hook                                (TrackerDBInterface *iface,
++                                                                     gint                n_pages,
++                                                                     gpointer            user_data);
+ 
+ static gboolean
+ db_exec_no_reply (TrackerDBInterface *iface,
+@@ -194,7 +199,8 @@
+                GError              **error)
+ {
+ 	GError *internal_error = NULL;
+-	TrackerDBStatement *stmt;
++	TrackerDBStatement *stmt = NULL;
++	TrackerDBCursor *cursor = NULL;
+ 
+ #ifdef DISABLE_JOURNAL
+ 	tracker_db_interface_execute_query (iface, NULL, "PRAGMA synchronous = NORMAL;");
+@@ -213,29 +219,33 @@
+ 	stmt = tracker_db_interface_create_statement (iface, TRACKER_DB_STATEMENT_CACHE_TYPE_NONE,
+ 	                                              &internal_error,
+ 	                                              "PRAGMA journal_mode = WAL;");
+-
+-	if (internal_error) {
+-		g_info ("Can't set journal mode to WAL: '%s'",
+-		        internal_error->message);
+-		g_propagate_error (error, internal_error);
+-	} else {
+-		TrackerDBCursor *cursor;
+-
+-		cursor = tracker_db_statement_start_cursor (stmt, NULL);
+-		if (tracker_db_cursor_iter_next (cursor, NULL, NULL)) {
+-			if (g_ascii_strcasecmp (tracker_db_cursor_get_string (cursor, 0, NULL), "WAL") != 0) {
+-				g_set_error (error,
+-				             TRACKER_DB_INTERFACE_ERROR,
+-				             TRACKER_DB_OPEN_ERROR,
+-				             "Can't set journal mode to WAL");
+-			}
+-		}
+-		g_object_unref (cursor);
+-	}
+-
+-	if (stmt) {
+-		g_object_unref (stmt);
+-	}
++	if (internal_error)
++		goto out;
++
++	cursor = tracker_db_statement_start_cursor (stmt, &internal_error);
++	if (internal_error)
++		goto out;
++
++	if (!tracker_db_cursor_iter_next (cursor, NULL, &internal_error)) {
++		if (internal_error)
++			goto out;
++		g_set_error (&internal_error,
++		             TRACKER_DB_INTERFACE_ERROR,
++		             TRACKER_DB_OPEN_ERROR,
++		             "No result when setting journal mode to WAL");
++		goto out;
++	}
++
++	if (g_ascii_strcasecmp (tracker_db_cursor_get_string (cursor, 0, NULL), "WAL") != 0) {
++		g_set_error (&internal_error,
++		             TRACKER_DB_INTERFACE_ERROR,
++		             TRACKER_DB_OPEN_ERROR,
++		             "Can't set journal mode to WAL");
++		goto out;
++	}
++
++	g_clear_object (&cursor);
++	g_clear_object (&stmt);
+ 
+ 	/* disable autocheckpoint */
+ 	tracker_db_interface_execute_query (iface, NULL, "PRAGMA wal_autocheckpoint = 0");
+@@ -249,6 +259,12 @@
+ 
+ 	tracker_db_interface_execute_query (iface, NULL, "PRAGMA cache_size = %d", cache_size);
+ 	g_info ("  Setting cache size to %d", cache_size);
++
++out:
++	g_clear_object (&cursor);
++	g_clear_object (&stmt);
++	if (internal_error)
++		g_propagate_error (error, internal_error);
+ }
+ 
+ void
+@@ -688,6 +704,7 @@
+ 		 * return here.
+ 		 */
+ 		if ((flags & TRACKER_DB_MANAGER_REMOVE_ALL) != 0) {
++			db_manager->initialized = TRUE;
+ 			return db_manager;
+ 		}
+ 	}
+@@ -773,16 +790,10 @@
+ 				db_manager->db.iface = tracker_db_manager_create_db_interface (db_manager, FALSE, &internal_error);
+ 
+ 				if (internal_error) {
+-					/* If this already doesn't succeed, then surely the file is
+-					 * corrupt. No need to check for integrity anymore. */
+-					if (!restoring_backup) {
+-						g_clear_error (&internal_error);
+-						must_recreate = TRUE;
+-					} else {
+-						g_propagate_error (error, internal_error);
+-						tracker_db_manager_free (db_manager);
+-						return NULL;
+-					}
++					/* An open error does not establish database corruption. */
++					g_propagate_error (error, internal_error);
++					tracker_db_manager_free (db_manager);
++					return NULL;
+ 				}
+ 			}
+ 
+@@ -894,29 +905,30 @@
+ 	                                                          TRUE, &internal_error);
+ 
+ 	if (internal_error) {
+-		if ((!restoring_backup) && (flags & TRACKER_DB_MANAGER_READONLY) == 0) {
+-			GError *new_error = NULL;
+-
+-			perform_recreate (db_manager, first_time, &new_error);
+-			if (!new_error) {
+-				resources_iface = tracker_db_manager_create_db_interface (db_manager, TRUE,
+-				                                                          &internal_error);
+-			} else {
+-				/* Most serious error is the recreate one here */
+-				g_clear_error (&internal_error);
+-				g_propagate_error (error, new_error);
+-				tracker_db_manager_free (db_manager);
+-				return NULL;
+-			}
+-		} else {
++		g_propagate_error (error, internal_error);
++		tracker_db_manager_free (db_manager);
++		return NULL;
++	}
++
++	g_clear_object (&resources_iface);
++
++	/* Callers of the writable getter cannot propagate open errors. Establish
++	 * this connection now, while initialization can still fail normally. */
++	if (!db_manager->db.iface) {
++		db_manager->db.iface = init_writable_db_interface (db_manager, &internal_error);
++		if (!db_manager->db.iface) {
+ 			g_propagate_error (error, internal_error);
+ 			tracker_db_manager_free (db_manager);
+ 			return NULL;
+ 		}
+-	}
+-
+-	g_clear_object (&resources_iface);
+-
++
++		if ((flags & TRACKER_DB_MANAGER_READONLY) == 0) {
++			tracker_db_interface_sqlite_wal_hook (db_manager->db.iface,
++			                                      wal_hook, db_manager);
++		}
++	}
++
++	db_manager->initialized = TRUE;
+ 	return db_manager;
+ }
+ 
+@@ -944,10 +956,9 @@
+ 	g_free (db_manager->data_dir);
+ 	g_free (db_manager->user_data_dir);
+ 
+-	if (!readonly) {
+-		/* do not delete in-use file for read-only mode (direct access) */
++	/* A failed open must not turn an unclean index into a clean one. */
++	if (!readonly && db_manager->initialized)
+ 		g_unlink (db_manager->in_use_filename);
+-	}
+ 
+ 	g_free (db_manager->in_use_filename);
+ 	g_free (db_manager);
+@@ -1128,9 +1139,16 @@
+ wal_checkpoint_thread (gpointer data)
+ {
+ 	TrackerDBManager *db_manager = data;
+-
+-	if (!db_manager->db.wal_iface)
+-		db_manager->db.wal_iface = init_writable_db_interface (db_manager);
++	GError *error = NULL;
++
++	if (!db_manager->db.wal_iface) {
++		db_manager->db.wal_iface = init_writable_db_interface (db_manager, &error);
++		if (!db_manager->db.wal_iface) {
++			g_warning ("Error opening WAL checkpoint database: %s", error->message);
++			g_error_free (error);
++			return NULL;
++		}
++	}
+ 
+ 	wal_checkpoint (db_manager->db.wal_iface, FALSE);
+ 
+@@ -1161,35 +1179,21 @@
+ }
+ 
+ static TrackerDBInterface *
+-init_writable_db_interface (TrackerDBManager *db_manager)
+-{
+-	TrackerDBInterface *iface;
+-	GError *error = NULL;
++init_writable_db_interface (TrackerDBManager  *db_manager,
++                            GError           **error)
++{
+ 	gboolean readonly;
+ 
+ 	/* Honor anyway the DBManager readonly flag */
+ 	readonly = (db_manager->flags & TRACKER_DB_MANAGER_READONLY) != 0;
+-	iface = tracker_db_manager_create_db_interface (db_manager, readonly, &error);
+-	if (error) {
+-		g_critical ("Error opening readwrite database: %s", error->message);
+-		g_error_free (error);
+-	}
+-
+-	return iface;
++	return tracker_db_manager_create_db_interface (db_manager, readonly, error);
+ }
+ 
+ TrackerDBInterface *
+ tracker_db_manager_get_writable_db_interface (TrackerDBManager *db_manager)
+ {
+-	if (db_manager->db.iface == NULL) {
+-		db_manager->db.iface = init_writable_db_interface (db_manager);
+-
+-		if (db_manager->db.iface &&
+-		    (db_manager->flags & TRACKER_DB_MANAGER_READONLY) == 0) {
+-			tracker_db_interface_sqlite_wal_hook (db_manager->db.iface,
+-			                                      wal_hook, db_manager);
+-		}
+-	}
++	/* Only REMOVE_ALL managers may be constructed without this connection. */
++	g_return_val_if_fail (db_manager->db.iface != NULL, NULL);
+ 
+ 	return db_manager->db.iface;
+ }

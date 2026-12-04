@@ -1,0 +1,56 @@
+Handle SQLite floating-point text changes in existing SPARQL tests.
+Source: https://github.com/GNOME/tinysparql/commit/47d5bf9313d0ccb1feb7169eed9047d0e1597a39
+
+--- a/tests/libtracker-data/aggregates/aggregate-1.out
++++ b/tests/libtracker-data/aggregates/aggregate-1.out
+@@ -1 +1 @@
+-"9"	"3.33333333333333"	"5"	"1"
++"9"	"3.333333333333"	"5"	"1"
+--- a/tests/libtracker-data/aggregates/aggregate-1.rq
++++ b/tests/libtracker-data/aggregates/aggregate-1.rq
+@@ -1,5 +1,5 @@
+ PREFIX : <http://example/> 
+ 
+-SELECT SUM(?v) AVG(?w) MAX(?v) MIN(?v)
++SELECT SUM(?v) (SUBSTR(STR(AVG(?w)), 0, 15) AS $avg) MAX(?v) MIN(?v)
+ { ?_x :i1 ?v ;
+       :i2 ?w }
+--- a/tests/libtracker-data/aggregates/aggregate-distinct-1.out
++++ b/tests/libtracker-data/aggregates/aggregate-distinct-1.out
+@@ -1 +1 @@
+-"3.33333333333333"	"4.0"
++"3.333333333333"	"4.0"
+--- a/tests/libtracker-data/aggregates/aggregate-distinct-1.rq
++++ b/tests/libtracker-data/aggregates/aggregate-distinct-1.rq
+@@ -1,4 +1,4 @@
+ PREFIX : <http://example/> 
+ 
+-SELECT AVG(?w) AVG(DISTINCT ?w) 
++SELECT (SUBSTR(STR(AVG(?w)), 0, 15) AS $avg1) (SUBSTR(STR(AVG(DISTINCT ?w)), 0, 15) AS ?avg2)
+ { ?_x :i2 ?w }
+--- a/tests/libtracker-data/bind/bind3.out
++++ b/tests/libtracker-data/bind/bind3.out
+@@ -1,2 +1,2 @@
+-"http://example.org/ns#a2"	"42"	"0.0238095238095238"
+-"http://example.org/ns#e"	"17"	"0.0588235294117647"
++"http://example.org/ns#a2"	"42"	"0.023809523809"
++"http://example.org/ns#e"	"17"	"0.058823529411"
+--- a/tests/libtracker-data/bind/bind3.rq
++++ b/tests/libtracker-data/bind/bind3.rq
+@@ -1,5 +1,5 @@
+ PREFIX  : <http://example.org/ns#>
+-SELECT  ?a ?b ?x
++SELECT  ?a ?b (SUBSTR(STR(?x), 0, 15) AS $val)
+ WHERE
+     { ?a :integer ?b .
+       BIND ((1 / xsd:double (?b)) AS ?x) .
+--- a/tests/libtracker-data/update/delete-where-query-3.out
++++ b/tests/libtracker-data/update/delete-where-query-3.out
+@@ -1 +1 @@
+-"http://example/b"	"0.444444444444444"
++"http://example/b"	"0.444444444444"
+--- a/tests/libtracker-data/update/delete-where-query-3.rq
++++ b/tests/libtracker-data/update/delete-where-query-3.rq
+@@ -1 +1 @@
+-SELECT ?s ?o { ?s example:double ?o }
++SELECT ?s (SUBSTR(STR(?o), 0, 15) AS $val) { ?s example:double ?o }
