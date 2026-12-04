@@ -1,0 +1,20 @@
+Do not override Solaris' _XOPEN_SOURCE or define _XOPEN_SOURCE_EXTENDED.
+The former is predefined by GCC and the latter hides wide-character
+declarations required by the C++ standard library.
+
+--- a/meson.build
++++ b/meson.build
+@@ -250,7 +250,12 @@
+ 
+ system = host_machine.system()
+ 
+-if system == 'freebsd'
++if system == 'sunos'
++  libc_feature_defines = [
++    ['_GNU_SOURCE', '1'],
++    ['_POSIX_C_SOURCE', '200809L'],
++  ]
++elif system == 'freebsd'
+   # Defining _POSIX_C_SOURCE above makes freebsd not expose some functionality
+   # that's hidden behind __BSD_VISIBLE.  Not defininy any of the above however
+   # makes it expose verything.

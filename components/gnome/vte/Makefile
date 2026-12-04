@@ -30,17 +30,17 @@ CTF_MODE =		relaxed
 include ../../../make-rules/shared-macros.mk
 
 COMPONENT_NAME=		vte
-COMPONENT_VERSION=	0.66.0
-COMPONENT_PROJECT_URL=  https://wiki.gnome.org/Apps/Terminal/VTE
+COMPONENT_VERSION=	0.84.1
+COMPONENT_PROJECT_URL=  https://gitlab.gnome.org/GNOME/vte
 COMPONENT_ARCHIVE_HASH= \
-	sha256:d0813ac00fb1d74d88851e765f755d496c83e097097358ea1baadb38b37b7b33
+	sha256:aca1caa8478aebcdbb1d67897fb3511eb7601debae6810e16a15b6fa25f31ac8
 COMPONENT_BUGDB=        gnome/terminal
 COMPONENT_ANITYA_ID=	10895
 
-COMPONENT_BAID=		110816
+COMPONENT_BAID=		435469
 BUILD_STYLE=		meson
 
-TEST_TARGET = $(NO_TESTS)
+TEST_TARGET = $(TEST_64)
 
 include $(WS_MAKE_RULES)/gnome-component.mk
 
@@ -58,14 +58,26 @@ COMPONENT_INSTALL_ENV += PATH=$(GNUBIN):$(PATH)
 
 PKG_CONFIG_PATHS += $(PKG_CONFIG_PATHS.$(BITS))
 LD_OPTIONS += $(LD_OPTIONS.$(BITS))
-LDFLAGS += -lssp
 
 CONFIGURE_OPTIONS += -D_b_symbolic_functions=false
+CONFIGURE_OPTIONS += -Dapp-hidden=true
+CONFIGURE_OPTIONS += -Ddocs=false
+CONFIGURE_OPTIONS += -Dgtk4=false
 CONFIGURE_OPTIONS += -D_systemd=false
+CONFIGURE_OPTIONS += -Dterminfo=false
 
+# Do not expose the upstream test application in desktop menus or register it
+# as an XDG terminal.
+COMPONENT_POST_INSTALL_ACTION += \
+	$(RM) $(PROTOUSRSHAREDIR)/applications/org.gnome.Vte.App.Gtk3.desktop \
+	    $(PROTOUSRSHAREDIR)/xdg-terminals/org.gnome.Vte.App.Gtk3.desktop ;
+
+CBE_PACKAGES += compress/lz4
 CBE_PACKAGES += developer/vala
 CBE_PACKAGES += library/desktop/gobject/gobject-introspection
+CBE_PACKAGES += library/fmt
 
+REQUIRED_PACKAGES += compress/lz4
 REQUIRED_PACKAGES += library/desktop/at-spi2-core
 REQUIRED_PACKAGES += library/desktop/cairo
 REQUIRED_PACKAGES += library/desktop/fribidi
@@ -76,7 +88,6 @@ REQUIRED_PACKAGES += library/glib2
 REQUIRED_PACKAGES += library/gnutls-3
 REQUIRED_PACKAGES += library/icu
 REQUIRED_PACKAGES += library/pcre2
-REQUIRED_PACKAGES += library/zlib
 REQUIRED_PACKAGES += system/library
 REQUIRED_PACKAGES += system/library/gcc/gcc-c++-runtime
 REQUIRED_PACKAGES += system/library/gcc/gcc-c-runtime

@@ -1,26 +1,16 @@
-Patch taken from 
-https://gitweb.gentoo.org/proj/musl.git/plain/x11-libs/vte/files/vte-0.54.2-musl-remove-W_EXITCODE.patch
+Add a fallback for the non-standard W_EXITCODE macro, matching the local
+GNOME Terminal portability fix.
 
-Expanded non-standard W_EXITCODE macro for Musl compatibility
-
-diff -Naur vte-0.54.2.orig/src/widget.cc vte-0.54.2/src/widget.cc
---- a/src/widget.cc	2018-09-28 10:06:12.000000000 +0200
-+++ b/src/widget.cc	2018-11-06 15:04:30.275949689 +0100
-@@ -20,8 +20,6 @@
+--- a/src/widget.cc
++++ b/src/widget.cc
+@@ -22,6 +22,10 @@
  
- #include "widget.hh"
+ #include <sys/wait.h> // for W_EXITCODE
  
--#include <sys/wait.h> // for W_EXITCODE
--
++#ifndef W_EXITCODE
++#define W_EXITCODE(ret, sig) ((ret) << 8 | (sig))
++#endif
++
  #include <exception>
  #include <new>
- #include <string>
-@@ -235,7 +233,7 @@
- Widget::dispose() noexcept
- {
-         if (m_terminal->terminate_child()) {
--                int status = W_EXITCODE(0, SIGKILL);
-+                int status = (0) << 8 | (SIGKILL); // W_EXITCODE(ret, sig)
-                 emit_child_exited(status);
-         }
- }
+ #include <stdexcept>
