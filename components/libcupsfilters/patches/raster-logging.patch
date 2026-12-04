@@ -1,0 +1,15 @@
+Pass the filter logging callback and its context to the page renderer.
+
+Reported upstream: https://github.com/OpenPrinting/libcupsfilters/issues/407
+
+--- a/cupsfilters/pdftoraster.c
++++ b/cupsfilters/pdftoraster.c
+@@ -2457,6 +2457,8 @@
+   int                        ret = 0;
+ 
+   init_pdftoraster_doc_t(&doc);
++  doc.logfunc = log;
++  doc.logdata = ld;
+ 
+   (void)inputseekable;
+   (void)parameters;
