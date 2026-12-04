@@ -1,0 +1,47 @@
+Avoid collisions between upstream test fixture identifiers and Solaris headers.
+
+Solaris declares yield() in unistd.h and quad in sys/types.h.  Keep SWIG's
+keyword parsing and the target-language names intact while giving the emitted
+C identifier and the concepts fixture's C++ template unambiguous names.
+All existing test cases and assertions are retained.
+
+Solaris portability adaptation; submitted upstream:
+https://github.com/swig/swig/pull/3625
+
+--- a/Examples/test-suite/keyword_rename_c.i
++++ b/Examples/test-suite/keyword_rename_c.i
+@@ -4,4 +4,12 @@
+ 
+ %module keyword_rename_c
+ 
++%{
++#ifdef __sun
++/* Include the system declaration before aliasing the fixture identifier. */
++#include <unistd.h>
++#define yield swig_test_yield
++#endif
++%}
++
+ %include "keyword_rename.i"
+--- a/Examples/test-suite/cpp20_concepts.i
++++ b/Examples/test-suite/cpp20_concepts.i
+@@ -25,7 +25,7 @@
+ // between the template head and the return type.
+ template<typename T>
+ requires Numeric<T>
+-T quad(T x) {
++T swig_test_quad(T x) {
+   return x * x * x * x;
+ }
+ 
+@@ -123,8 +123,8 @@
+ 
+ %template(cube_int)     cube<int>;
+ %template(cube_double)  cube<double>;
+-%template(quad_int)     quad<int>;
+-%template(quad_double)  quad<double>;
++%template(quad_int)     swig_test_quad<int>;
++%template(quad_double)  swig_test_quad<double>;
+ %template(half_int)     half<int>;
+ %template(identity_int) identity<int>;
+ %template(add_int)      add<int>;
