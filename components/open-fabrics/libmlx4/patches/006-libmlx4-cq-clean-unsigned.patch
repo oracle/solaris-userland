@@ -1,0 +1,15 @@
+# 40385649 Use unsigned CQ index equality during cleanup.
+# Developed in-house; retain the existing CQ locking and compaction.
+
+--- a/src/cq.c
++++ b/src/cq.c
+@@ -413,7 +413,8 @@
+ 	 * Now sweep backwards through the CQ, removing CQ entries
+ 	 * that match our QP by copying older entries on top of them.
+ 	 */
+-	while ((int) --prod_index - (int) cq->cons_index >= 0) {
++	while (prod_index != cq->cons_index) {
++		--prod_index;
+ 		cqe = get_cqe(cq, prod_index & cq->ibv_cq.cqe);
+ 		cqe += cqe_inc;
+ 		if (srq && srq->ext_srq &&
