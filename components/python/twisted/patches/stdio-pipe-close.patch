@@ -1,0 +1,40 @@
+Solaris pipe endpoints are bidirectional, and the closure monitoring
+has to account for that.
+
+Whether this is acceptable upstream is yet to be determined.
+
+--- twisted-26.10.0/src/twisted/internet/process.py
++++ twisted-26.10.0/src/twisted/internet/process.py
+@@ -15,6 +15,7 @@ import errno
+ import gc
+ import io
+ import os
++import select
+ import signal
+ import stat
+ import sys
+@@ -153,6 +154,10 @@ class ProcessWriter(abstract.FileDescrip
+             self.enableReadHack = False
+         elif forceReadHack:
+             self.enableReadHack = True
++        elif sys.platform == "sunos5":
++            # Solaris pipe endpoints are bidirectional, so the read probe
++            # below cannot identify an endpoint used only for writing.
++            self.enableReadHack = True
+         else:
+             # Detect if this fd is actually a write-only fd. If it's
+             # valid to read, don't try to detect closing via read.
+@@ -204,6 +209,13 @@ class ProcessWriter(abstract.FileDescrip
+         That's what this funky code is for. If linux was not broken, this
+         function could be simply "return CONNECTION_LOST".
+         """
++        if sys.platform == "sunos5" and self.enableReadHack:
++            # Ensure that doRead() was called because of hangup/errors only.
++            # If unread bytes are ready instead, we have to disable the read
++            # hack as this fd is not write-only.
++            poller = select.poll()
++            poller.register(self.fd, 0)
++            self.enableReadHack = bool(poller.poll(0))
+         if self.enableReadHack:
+             return CONNECTION_LOST
+         else:

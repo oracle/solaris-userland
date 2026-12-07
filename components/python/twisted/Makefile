@@ -43,8 +43,8 @@ include $(WS_MAKE_RULES)/pybuild.mk
 include $(WS_MAKE_RULES)/ips.mk
 
 COMPONENT_TEST_DIR =	$(SOURCE_DIR)/src/twisted/test
-COMPONENT_TEST_CMD =	$(PYTHON) -m pytest
-COMPONENT_TEST_ARGS =	--verbose
+COMPONENT_TEST_CMD =	$(PYTHON) -m twisted.trial
+COMPONENT_TEST_ARGS =	twisted.test
 
 # Move executables into demo directory.
 COMPONENT_POST_INSTALL_ACTION += \
@@ -64,8 +64,8 @@ COMPONENT_TEST_TRANSFORMS += \
 	'-e "\\$$p"'
 
 COMPONENT_SYSTEM_TEST_DIR=	$(SOURCE_DIR)/src/twisted/test
-COMPONENT_SYSTEM_TEST_CMD=	$(PYTHON) -m pytest
-COMPONENT_SYSTEM_TEST_ARGS=	--verbose
+COMPONENT_SYSTEM_TEST_CMD=	$(PYTHON) -m twisted.trial
+COMPONENT_SYSTEM_TEST_ARGS=	twisted.test
 
 ASLR_MODE = $(ASLR_NOT_APPLICABLE)
 

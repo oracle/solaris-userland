@@ -1,0 +1,21 @@
+The one byte value returned by getsockopt is incorrectly
+interpreted as a huge integer on SPARC.
+
+This was reported upstream:
+https://github.com/twisted/twisted/issues/12892
+https://github.com/twisted/twisted/pull/12893
+
+--- a/src/twisted/internet/_multicast.py
++++ b/src/twisted/internet/_multicast.py
+@@ -124,7 +124,10 @@
+         self.socket.setsockopt(a, b, int(bool(mode)))
+ 
+     def getTTL(self) -> int:
+-        return self.socket.getsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL)
++        from sys import byteorder
++
++        ttl = self.socket.getsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 4)
++        return int.from_bytes(ttl, byteorder)
+ 
+     def setTTL(self, ttl: int) -> None:
+         bttl = struct.pack("B", ttl)
