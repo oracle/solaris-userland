@@ -1,0 +1,17 @@
+Bound variable-bit-rate quality before selecting a codec mode. Remove when upstream ships this change.
+
+Origin: https://gitlab.xiph.org/xiph/speex/-/commit/b7f3fd35b3ddfc206c2ef3a8cdff3585ccbb86c1
+
+--- a/libspeex/nb_celp.c
++++ b/libspeex/nb_celp.c
+@@ -271,6 +271,10 @@ int nb_encoder_ctl(void *state, int request, void *ptr)
+ #if !defined(DISABLE_VBR) && !defined(DISABLE_FLOAT_API)
+    case SPEEX_SET_VBR_QUALITY:
+       st->vbr_quality = (*(float*)ptr);
++      if (st->vbr_quality < 0)
++          st->vbr_quality = 0;
++      else if (st->vbr_quality > 10)
++          st->vbr_quality = 10;
+       break;
+    case SPEEX_GET_VBR_QUALITY:
+       (*(float*)ptr) = st->vbr_quality;

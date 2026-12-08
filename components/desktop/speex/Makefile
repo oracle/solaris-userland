@@ -27,23 +27,46 @@ BUILD_BITS=		64_and_32
 include ../../../make-rules/shared-macros.mk
 
 COMPONENT_NAME=		speex
-COMPONENT_VERSION=	1.2rc1
-HUMAN_VERSION=		$(COMPONENT_VERSION)
-IPS_COMPONENT_VERSION=	1.2
-COMPONENT_PROJECT_URL=	http://www.speex.org/
+COMPONENT_VERSION=	1.2.1
+COMPONENT_PROJECT_URL=	https://www.speex.org/
 COMPONENT_ARCHIVE_HASH= \
-	sha256:342f30dc57bd4a6dad41398365baaa690429660b10d866b7d508e8f1179cb7a6
+	sha256:4b44d4f2b38a370a2d98a78329fefc56a0cf93d1c1be70029217baae6628feea
 COMPONENT_ARCHIVE_URL=	https://downloads.xiph.org/releases/speex/$(COMPONENT_ARCHIVE)
+COMPONENT_SIG_URL=	$(COMPONENT_ARCHIVE_URL).asc
+COMPONENT_PUBLIC_KEY_URL= https://github.com/tmatth.gpg
 COMPONENT_BUGDB=	gnome/multimedia
 COMPONENT_ANITYA_ID=	8419
+COMPONENT_BAID=		473984
 
-COMPONENT_BAID=		8533
+COMPONENT_NAME_dsp=	speexdsp
+COMPONENT_VERSION_dsp=	1.2.1
+COMPONENT_SRC_dsp=	$(COMPONENT_NAME_dsp)-$(COMPONENT_VERSION_dsp)
+COMPONENT_ARCHIVE_dsp=	$(COMPONENT_SRC_dsp).tar.gz
+COMPONENT_ARCHIVE_HASH_dsp= \
+	sha256:8c777343e4a6399569c72abc38a95b24db56882c83dbdb6c6424a5f4aeb54d3d
+COMPONENT_ARCHIVE_URL_dsp= $(dir $(COMPONENT_ARCHIVE_URL))$(COMPONENT_ARCHIVE_dsp)
+COMPONENT_SIG_URL_dsp=	$(COMPONENT_ARCHIVE_URL_dsp).asc
+COMPONENT_PUBLIC_KEY_URL_dsp= $(COMPONENT_PUBLIC_KEY_URL)
 
 TEST_TARGET = $(NO_TESTS)
 
 include $(WS_MAKE_RULES)/common.mk
 
 CONFIGURE_OPTIONS += --disable-static
+# Both projects install the same manual.
+CONFIGURE_OPTIONS += --docdir=$(USRSHAREDOCDIR)/speex
+
+$(BUILD_DIR_32)-dsp/%: BITS = 32
+$(BUILD_DIR_64)-dsp/%: BITS = 64
+$(BUILD_DIR_32)-dsp/.configured $(BUILD_DIR_64)-dsp/.configured: \
+    CONFIGURE_SCRIPT = $(SOURCE_DIR_dsp)/configure
+
+# Build the codec tools against the new DSP library for the matching ABI.
+$(BUILD_DIR_32)/.configured: $(BUILD_DIR_32)-dsp/.installed
+$(BUILD_DIR_64)/.configured: $(BUILD_DIR_64)-dsp/.installed
+$(BUILD_DIR_32)/.configured $(BUILD_DIR_64)/.configured: private CONFIGURE_ENV += \
+    SPEEXDSP_CFLAGS="-I$(PROTOUSRINCDIR)" \
+    SPEEXDSP_LIBS="-L$(PROTO_DIR)$(CONFIGURE_LIBDIR.$(BITS)) -lspeexdsp"
 
 CBE_PACKAGES += codec/libvorbis
 

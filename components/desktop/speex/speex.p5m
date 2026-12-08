@@ -32,7 +32,8 @@ set name=com.oracle.info.description \
     value="An open-source audio compression format codec designed for speech"
 set name=info.classification \
     value="org.opensolaris.category.2008:System/Multimedia Libraries"
-set name=info.source-url value=$(COMPONENT_ARCHIVE_URL)
+set name=info.source-url value=$(COMPONENT_ARCHIVE_URL) \
+    value=$(COMPONENT_ARCHIVE_URL_dsp)
 set name=info.upstream-url value=$(COMPONENT_PROJECT_URL)
 set name=org.opensolaris.arc-caseid value=LSARC/2005/734 value=PSARC/2012/250
 set name=org.opensolaris.consolidation value=$(CONSOLIDATION)
@@ -40,7 +41,9 @@ file path=usr/bin/speexdec
 file path=usr/bin/speexenc
 file path=usr/include/speex/speex.h
 file path=usr/include/speex/speex_bits.h
-file path=usr/include/speex/speex_buffer.h
+# Solaris delivers this exported API's header from the DSP source tree.
+file $(COMPONENT_SRC_dsp)/include/speex/speex_buffer.h \
+    path=usr/include/speex/speex_buffer.h
 file path=usr/include/speex/speex_callbacks.h
 file path=usr/include/speex/speex_config_types.h
 file path=usr/include/speex/speex_echo.h
@@ -50,20 +53,22 @@ file path=usr/include/speex/speex_preprocess.h
 file path=usr/include/speex/speex_resampler.h
 file path=usr/include/speex/speex_stereo.h
 file path=usr/include/speex/speex_types.h
-link path=usr/lib/$(MACH64)/libspeex.so target=libspeex.so.1.5.0
-link path=usr/lib/$(MACH64)/libspeex.so.1 target=libspeex.so.1.5.0
-file path=usr/lib/$(MACH64)/libspeex.so.1.5.0
-link path=usr/lib/$(MACH64)/libspeexdsp.so target=libspeexdsp.so.1.5.0
-link path=usr/lib/$(MACH64)/libspeexdsp.so.1 target=libspeexdsp.so.1.5.0
-file path=usr/lib/$(MACH64)/libspeexdsp.so.1.5.0
+file path=usr/include/speex/speexdsp_config_types.h
+file path=usr/include/speex/speexdsp_types.h
+link path=usr/lib/$(MACH64)/libspeex.so target=libspeex.so.1.5.2
+link path=usr/lib/$(MACH64)/libspeex.so.1 target=libspeex.so.1.5.2
+file path=usr/lib/$(MACH64)/libspeex.so.1.5.2
+link path=usr/lib/$(MACH64)/libspeexdsp.so target=libspeexdsp.so.1.5.2
+link path=usr/lib/$(MACH64)/libspeexdsp.so.1 target=libspeexdsp.so.1.5.2
+file path=usr/lib/$(MACH64)/libspeexdsp.so.1.5.2
 file path=usr/lib/$(MACH64)/pkgconfig/speex.pc
 file path=usr/lib/$(MACH64)/pkgconfig/speexdsp.pc
-link path=usr/lib/libspeex.so target=libspeex.so.1.5.0
-link path=usr/lib/libspeex.so.1 target=libspeex.so.1.5.0
-file path=usr/lib/libspeex.so.1.5.0
-link path=usr/lib/libspeexdsp.so target=libspeexdsp.so.1.5.0
-link path=usr/lib/libspeexdsp.so.1 target=libspeexdsp.so.1.5.0
-file path=usr/lib/libspeexdsp.so.1.5.0
+link path=usr/lib/libspeex.so target=libspeex.so.1.5.2
+link path=usr/lib/libspeex.so.1 target=libspeex.so.1.5.2
+file path=usr/lib/libspeex.so.1.5.2
+link path=usr/lib/libspeexdsp.so target=libspeexdsp.so.1.5.2
+link path=usr/lib/libspeexdsp.so.1 target=libspeexdsp.so.1.5.2
+file path=usr/lib/libspeexdsp.so.1.5.2
 file path=usr/lib/pkgconfig/speex.pc
 file path=usr/lib/pkgconfig/speexdsp.pc
 file path=usr/share/aclocal/speex.m4
@@ -72,4 +77,4 @@ file path=usr/share/man/man1/speexdec.1
 file path=usr/share/man/man1/speexenc.1
 file files/libspeex.3lib path=usr/share/man/man3lib/libspeex.3lib
 file files/libspeexdsp.3lib path=usr/share/man/man3lib/libspeexdsp.3lib
-license COPYING license=BSD
+license speex.license license="BSD, GFDL-1.1-or-later"

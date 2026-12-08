@@ -1,0 +1,29 @@
+Keep the fractional phase and the filter consistent after a rate change.
+Remove when SpeexDSP ships a fix for xiph/speexdsp#58.
+
+Origin: https://github.com/mozilla-firefox/firefox/blob/93a23d00fd7312cf1bad20d51dc9c75dd7baea08/media/libspeex_resampler/05_set-rate-overflow-no-return.patch
+
+--- a/libspeexdsp/resample.c
++++ b/libspeexdsp/resample.c
+@@ -1128,18 +1128,19 @@ EXPORT int speex_resampler_set_rate_frac
+ 
+    st->num_rate /= fact;
+    st->den_rate /= fact;
+ 
+    if (old_den > 0)
+    {
+       for (i=0;i<st->nb_channels;i++)
+       {
+-         if (multiply_frac(&st->samp_frac_num[i],st->samp_frac_num[i],st->den_rate,old_den) != RESAMPLER_ERR_SUCCESS)
+-            return RESAMPLER_ERR_OVERFLOW;
++         if (multiply_frac(&st->samp_frac_num[i],st->samp_frac_num[i],st->den_rate,old_den) != RESAMPLER_ERR_SUCCESS) {
++            st->samp_frac_num[i] = st->den_rate-1;
++         }
+          /* Safety net */
+          if (st->samp_frac_num[i] >= st->den_rate)
+             st->samp_frac_num[i] = st->den_rate-1;
+       }
+    }
+ 
+    if (st->initialised)
+       return update_filter(st);
