@@ -1,0 +1,78 @@
+In-house patch to fix a crash with .ONESHELL enabled and .SHELLFLAGS not
+interpretable by gmake itself.
+
+The construct_command_argv_internal call can return more and possibly
+longer arguments than the allocations expected, resulting in buffer overflow
+and a subsequent crash.
+
+With this change, we first call construct_command_argv_internal and then
+calculate exactly how much space will be needed.
+
+Upstream resolved this issue with much larger rewrite, hence no need to
+send this there.
+
+--- make-4.4.1/src/job.c
++++ make-4.4.1/src/job.c
+@@ -3423,39 +3423,46 @@ construct_command_argv_internal (char *l
+         {
+           int n = 1;
+           char *nextp;
++          char **argv = NULL;
+ 
+-          new_argv = xmalloc ((4 + sflags_len/2) * sizeof (char *));
++          size_t argc = 3;  /* shell, line, NULL */
++          size_t len = shell_len + line_len + 2;
+ 
+-          nextp = new_argv[0] = xmalloc (shell_len + sflags_len + line_len + 3);
+-          nextp = mempcpy (nextp, shell, shell_len + 1);
+-
+-          /* Chop up the shellflags (if any) and assign them.  */
+-          if (! shellflags)
+-            {
+-              new_argv[n++] = nextp;
+-              *(nextp++) = '\0';
+-            }
+-          else
++          if (shellflags)
+             {
+               /* Parse shellflags using construct_command_argv_internal to
+                  handle quotes. */
+-              char **argv;
+               char *f = alloca (sflags_len + 1);
+               memcpy (f, shellflags, sflags_len + 1);
+               argv = construct_command_argv_internal (f, 0, 0, 0, 0, flags, 0);
++              /* Calculate the size needed for newly parsed shellflags. */
+               if (argv)
+                 {
+                   char **a;
+                   for (a = argv; *a; ++a)
+                     {
+-                      new_argv[n++] = nextp;
+-                      nextp = stpcpy (nextp, *a) + 1;
++                      len += strlen (*a) + 1;
++                      argc += 1;
+                     }
+-                  free (argv[0]);
+-                  free (argv);
+                 }
+             }
+ 
++          new_argv = xmalloc (argc * sizeof (char *));
++          nextp = new_argv[0] = xmalloc (len);
++          nextp = mempcpy (nextp, shell, shell_len + 1);
++
++          if (argv)
++            {
++              char **a;
++              for (a = argv; *a; ++a)
++                {
++                  new_argv[n++] = nextp;
++                  nextp = stpcpy (nextp, *a) + 1;
++                }
++              free (argv[0]);
++              free (argv);
++            }
++
+           /* Set the command to invoke.  */
+           new_argv[n++] = nextp;
+           memcpy(nextp, line, line_len + 1);

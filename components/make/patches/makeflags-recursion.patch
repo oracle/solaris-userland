@@ -1,0 +1,129 @@
+Backported from upstream (with minor adjustments for our version):
+https://git.savannah.gnu.org/cgit/make.git/commit/?id=034f8623610a139010ee451d0ae81689c064209c
+with an additional one line change from:
+https://git.savannah.gnu.org/cgit/make.git/commit/?id=a382ac6cd17eedf535407d29bcfc3cef04bbc3bc
+
+Also, xmalloc is used instead of alloca to avoid pontential stack
+exhaustion with large expanded MAKEFLAGS values.
+
+From 034f8623610a139010ee451d0ae81689c064209c Mon Sep 17 00:00:00 2001
+From: Dmitry Goncharov <dgoncharov@users.sf.net>
+Date: Sun, 4 Aug 2024 15:13:44 -0400
+Subject: [SV 66037] Avoid hang/crash from MAKEFLAGS=... on command line
+
+Make enters an infinite loop when some option and MAKEFLAGS=<value>
+are specified on the command line.  For example,
+    $ make -r MAKEFLAGS=hello=world
+
+If decode_switches() runs handle_non_switch_argument() from within
+the getopt() loop, it would recursively call decode_switches() to
+enter a new getopt() loop, corrupting the state of the outer loop.
+
+* src/main.c (decode_switches): Save up non-option arguments and run
+handle_non_switch_argument() only after we're done with getopt().
+* tests/scripts/variables/MAKEFLAGS: Add tests.
+---
+ src/main.c                        | 35 ++++++++++++++++++++++++++---------
+ tests/scripts/variables/MAKEFLAGS | 23 +++++++++++++++++++++++
+ 2 files changed, 49 insertions(+), 9 deletions(-)
+
+diff --git a/src/main.c b/src/main.c
+index bf3829a0..0367f08b 100644
+--- make-4.4.1/src/main.c
++++ make-4.4.1/src/main.c
+@@ -1429,6 +1429,7 @@
+ #endif
+ 
+   /* Initialize the special variables.  */
++  define_variable_cname (MAKEFLAGS_NAME, "", o_default, 0)->special = 1;
+   define_variable_cname (".VARIABLES", "", o_default, 0)->special = 1;
+   /* define_variable_cname (".TARGETS", "", o_default, 0)->special = 1; */
+   define_variable_cname (".RECIPEPREFIX", "", o_default, 0)->special = 1;
+@@ -3136,7 +3137,19 @@
+   int bad = 0;
+   struct command_switch *cs;
+   struct stringlist *sl;
++  struct stringlist targets;
+   int c;
++  const char **a;
++
++  /* This is for safety/double-checking.  */
++  static int using_getopt = 0;
++  assert (using_getopt == 0);
++  using_getopt = 1;
++
++  /* Get enough space for all the arguments, just in case.  */
++  targets.max = argc + 1;
++  targets.list = xmalloc (targets.max * sizeof (*targets.list));
++  targets.idx = 0;
+ 
+   /* getopt does most of the parsing for us.
+      First, get its vectors set up.  */
+@@ -3160,8 +3173,9 @@
+         /* End of arguments, or "--" marker seen.  */
+         break;
+       else if (c == 1)
+-        /* An argument not starting with a dash.  */
+-        handle_non_switch_argument (coptarg, origin);
++        /* An argument not starting with a dash.  Defer handling until later,
++           since handle_non_switch_argument() might corrupt getopt().  */
++        targets.list[targets.idx++] = coptarg;
+       else if (c == '?')
+         /* Bad option.  We will print a usage message and die later.
+            But continue to parse the other options so the user can
+@@ -3358,7 +3372,18 @@
+      to be returned in order, this only happens when there is a "--"
+      argument to prevent later arguments from being options.  */
+   while (optind < argc)
+-    handle_non_switch_argument (argv[optind++], origin);
++    targets.list[targets.idx++] = argv[optind++];
++  targets.list[targets.idx] = NULL;
++
++  /* Cannot call getopt below this line.  */
++  using_getopt = 0;
++
++  /* handle_non_switch_argument() can only be called after getopt is done;
++     if one of the arguments is MAKEFLAGS=<value> then it will recurse here
++     and call getopt() again, corrupting the state if the outer method.  */
++  for (a = targets.list; *a; ++a)
++    handle_non_switch_argument (*a, origin);
++  free (targets.list);
+
+   if (bad && origin == o_command)
+     print_usage (bad);
+diff --git a/tests/scripts/variables/MAKEFLAGS b/tests/scripts/variables/MAKEFLAGS
+index aab4a0e1..36b145fc 100644
+--- a/tests/scripts/variables/MAKEFLAGS
++++ b/tests/scripts/variables/MAKEFLAGS
+@@ -902,5 +902,28 @@ unlink('hello');
+ 
+ rmdir('localtmp');
+ 
++# sv 66037. An infinite loop when MAKEFLAGS is specified on the command line.
++my @cli= ('-r MAKEFLAGS=-k hello=world',
++'-r MAKEFLAGS=-k hello=world MAKEFLAGS=-R',
++'-r MAKEFLAGS="-R -- hello=world MAKEFLAGS=-k"');
++for my $c (@cli) {
++run_make_test(q!
++$(info hello=$(hello))
++all:;
++!, $c, "hello=world\n#MAKE#: 'all' is up to date.\n");
++}
++
++run_make_test(q!
++$(info hello=$(hello))
++all:;
++!, '-r MAKEFLAGS="-R -- hello=world MAKEFLAGS=hello=bye"',
++"hello=bye\n#MAKE#: 'all' is up to date.\n");
++
++run_make_test(q!
++$(info hello=$(hello))
++all:;
++!, '-r MAKEFLAGS="-R -- hello=world MAKEFLAGS=-s"',
++"hello=world\n");
++
+ # This tells the test driver that the perl test script executed properly.
+ 1;
+-- 
+cgit v1.2.3
+

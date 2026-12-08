@@ -1,0 +1,99 @@
+From upstream:
+https://cgit.git.savannah.gnu.org/cgit/make.git/commit/?id=04f4c2b8d95e
+
+From 04f4c2b8d95e895270b612b5ea3841ee4d3dcc26 Mon Sep 17 00:00:00 2001
+From: Paul Smith <psmith@gnu.org>
+Date: Mon, 19 Jun 2023 10:00:11 -0400
+Subject: [SV 64124] Avoid stack overflows for large command lines
+
+Modify areas dealing with large command lines to use the heap rather
+than relying on alloca / stack space.
+
+* src/main.c (main): Allocate potentially large buffers with xmalloc.
+(decode_env_switches): Ditto.
+* src/function.c (func_error): Replace alloca with xmalloc/free.
+
+--- make-4.4.1/src/function.c
++++ make-4.4.1/src/function.c
+@@ -1183,11 +1183,12 @@ func_error (char *o, char **argv, const
+     case 'i':
+       {
+         size_t len = strlen (argv[0]);
+-        char *msg = alloca (len + 2);
++        char *msg = xmalloc (len + 2);
+         memcpy (msg, argv[0], len);
+         msg[len] = '\n';
+         msg[len + 1] = '\0';
+         outputs (0, msg);
++        free (msg);
+         break;
+       }
+ 
+--- make-4.4.1/src/main.c
++++ make-4.4.1/src/main.c
+@@ -1897,7 +1897,7 @@ main (int argc, char **argv, char **envp
+         }
+ 
+       /* Now allocate a buffer big enough and fill it.  */
+-      p = value = alloca (len);
++      p = value = xmalloc (len);
+       for (cv = command_variables; cv != 0; cv = cv->next)
+         {
+           v = cv->variable;
+@@ -1913,6 +1913,7 @@ main (int argc, char **argv, char **envp
+       /* Define an unchangeable variable with a name that no POSIX.2
+          makefile could validly use for its own variable.  */
+       define_variable_cname ("-*-command-variables-*-", value, o_automatic, 0);
++      free (value);
+ 
+       /* Define the variable; this will not override any user definition.
+          Normally a reference to this variable is written into the value of
+@@ -2059,7 +2060,7 @@ main (int argc, char **argv, char **envp
+           free (p);
+         }
+ 
+-      p = endp = value = alloca (len);
++      p = endp = value = xmalloc (len);
+       for (i = 0; i < eval_strings->idx; ++i)
+         {
+           p = stpcpy (p, "--eval=");
+@@ -2070,6 +2071,7 @@ main (int argc, char **argv, char **envp
+       *endp = '\0';
+ 
+       define_variable_cname ("-*-eval-flags-*-", value, o_automatic, 0);
++      free (value);
+     }
+ 
+   {
+@@ -3399,8 +3401,8 @@ decode_env_switches (const char *envar,
+   if (len == 0)
+     return;
+ 
+-  /* Allocate a vector that is definitely big enough.  */
+-  argv = alloca ((1 + len + 1) * sizeof (char *));
++  /* Allocate an array that is definitely big enough.  */
++  argv = xmalloc ((1 + len + 1) * sizeof (char *));
+ 
+   /* getopt will look at the arguments starting at ARGV[1].
+      Prepend a spacer word.  */
+@@ -3409,7 +3411,7 @@ decode_env_switches (const char *envar,
+ 
+   /* We need a buffer to copy the value into while we split it into words
+      and unquote it.  Set up in case we need to prepend a dash later.  */
+-  buf = alloca (1 + len + 1);
++  buf = xmalloc (1 + len + 1);
+   buf[0] = '-';
+   p = buf+1;
+   argv[argc] = p;
+@@ -3440,6 +3442,8 @@ decode_env_switches (const char *envar,
+ 
+   /* Parse those words.  */
+   decode_switches (argc, argv, origin);
++  free (buf);
++  free (argv);
+ }
+ 
+ /* Quote the string IN so that it will be interpreted as a single word with
+-- 
+cgit v1.2.3
+
