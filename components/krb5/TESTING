@@ -1,0 +1,164 @@
+# Copyright (c) 2026, Oracle and/or its affiliates.
+
+Testing a krb5 upgrade
+======================
+
+Use dedicated i386 and SPARC guests. Set uppercase variables to your lab values.
+WORK is a fresh writable task directory. COMP is the absolute components/krb5
+path visible on the current host. Save the guest settings before testing.
+
+1. Kerberized Samba
+
+Test member, as root
+
+    # smb.conf: security = ads, realm = AD realm, workgroup = NetBIOS domain, idmap range.
+    # ADUSER needs write access to ZSHARE (ZFS with streams_xattr) and NSHARE (NFS-backed).
+    testparm -s
+    export KRB5CCNAME="FILE:$WORK/samba.ccache"
+    kinit "$JOINUSER@$REALM"
+    net -S "$DC" -U "$JOINUSER@$REALM" --use-krb5-ccache="$KRB5CCNAME" ads join --no-dns-updates "dnshostname=$MEMBER"
+    kdestroy
+    net -P ads testjoin                     # Join is OK
+    svcadm enable -s svc:/network/winbind:default svc:/network/samba:default
+    wbinfo -t                               # Trust check succeeds
+    wbinfo -n "$DOMAIN\\$ADUSER"             # User SID
+    wbinfo -r "$DOMAIN\\$ADUSER"             # Includes the expected group IDs
+
+PAM (unused service foo, example for a guest using files and LDAP)
+
+    sw=svc:/system/name-service/switch:default
+    svcprop -p config/password -p config/group "$sw"
+    for p in password group; do svccfg -s "$sw" setprop "config/$p" = astring: '"files winbind ldap"'; done
+    svcadm refresh -s "$sw"
+    svcadm restart -s svc:/system/name-service/cache:default
+    (set -C; printf '%s\n' 'auth requisite pam_authtok_get.so.1' \
+        'auth required pam_winbind.so use_first_pass krb5_auth' \
+        'account required pam_winbind.so' > /etc/pam.d/foo)
+    getent passwd "$DOMAIN\\$ADUSER"          # NSS resolves the domain user
+    cc -o "$WORK/pamtest" "$TSRC/security/pam-krb5/src/pamtest.c" -lpam
+    "$WORK/pamtest" "$DOMAIN\\$ADUSER"      # Enter the AD password; expect "pamtest passed"
+
+    cd "$WORK"
+    kinit "$ADUSER@$REALM"
+    kvno "cifs/$MEMBER"                     # Service key version
+    klist                                   # TGT and CIFS service ticket
+    smb() { smbclient "//$1/$2" -U "$ADUSER@$REALM" --use-kerberos=required \
+        --use-krb5-ccache="$KRB5CCNAME" -c "$3" </dev/null; }
+    smb "$DC" SYSVOL ls                     # Directory listing
+    printf '%s\n' kerberos > payload
+    for share in "$ZSHARE" "$NSHARE"; do
+        smb "$MEMBER" "$share" "mkdir krb5-$$; put payload krb5-$$/file; get krb5-$$/file copy-$share" &&
+            cmp payload "copy-$share" || break
+    done
+    smb "$MEMBER" "$ZSHARE" "put payload krb5-$$/file:stream; get krb5-$$/file:stream copy-stream"
+    cmp payload copy-stream                 # All three comparisons must exit 0
+    for share in "$ZSHARE" "$NSHARE"; do smb "$MEMBER" "$share" "del krb5-$$/file; rmdir krb5-$$"; done
+    kdestroy
+    smb "$MEMBER" "$ZSHARE" ls              # Must fail with no ticket
+
+Samba cleanup (also restore Samba, DNS, NSS and PAM settings, including foo)
+
+    kinit "$JOINUSER@$REALM"
+    net -S "$DC" -U "$JOINUSER@$REALM" --use-krb5-ccache="$KRB5CCNAME" ads leave
+    kdestroy
+
+2. OpenSSH STC
+
+    pkg install stc/suites/security/openssh
+    export CTI_ROOT=/opt/stc/tools/tetlite/contrib/ctitools
+    export PATH="$CTI_ROOT/bin:$PATH"
+    run_test --setup=cti
+    unset CTI_SUITE
+    cd /opt/stc/suites/security/openssh
+    run_test -t 3600 openssh all_gssapi
+
+    # CTI journal: authentication, delegation and key exchange PASS over IPv4/IPv6.
+    # Check supported FIPS cases. Compare UNINITIATED/UNSUPPORTED with the same baseline.
+
+3. Kerberized NFS and Connectathon
+
+NFS client (lab values from the sharemnt README, RSHCMD for noninteractive SSH)
+
+    export STF_TOOLS=/opt/stc/tools/stf STF_RESULTS_FORMAT="$WORK/stf-results"
+    export PATH="$STF_TOOLS/bin/$(uname -p):/opt/stc/tools/genutils/bin:$PATH"
+    cd /opt/stc/suites/nfs/sharemnt/tests/krb5
+    stf_configure -c "SERVER=$SERVER" -c "DNS_DOMAIN=$DNS_DOMAIN" -c "SRV_DNS_DOMAIN=$SRV_DNS_DOMAIN" \
+        -c "DNS_SERVER=$DNS_SERVER" -c "NFSSHRDIR=$NFSSHRDIR" -c "NFSMNTDIR=$NFSMNTDIR" \
+        -c "AUTOIND=$AUTOIND" -c "VEROPTS=$VEROPTS" -c "RSHCMD=$RSHCMD"
+    stf_execute -l                          # Lists basic, enctype, gsscred and dhcpsim cases
+    stf_execute                             # Expect no new FAIL or UNRESOLVED in the journal
+
+NFS server (dedicated writable EXPORT in the same realm)
+
+    share -F nfs -o sec=krb5:krb5i:krb5p,rw "$EXPORT"
+
+NFS client (empty mount point MNT). Compare all six result sets with the
+corresponding baseline assertions.
+
+    cd "$TSRC/uts/fs/nfs/cthon"
+    /usr/bin/make install USER=root TESTNFS=NO
+    export NFSTESTDIR="$MNT/cthon-data"
+    cthon_mode() (
+        mount -F nfs -o "vers=$1,sec=$2" "$SERVER:$EXPORT" "$MNT" || exit 1
+        trap 'rc=$?; umount "$MNT" || rc=1; exit "$rc"' 0
+        export SMNTOPT="-o vers=$1,sec=$2" SHOPT="rw,sec=$2"
+        nfsstat -m "$MNT" || exit 1          # Verify the requested version and security flavor
+        rc=0
+        /usr/bin/make results USER=root TESTNFS=NO || rc=$?
+        cp -R "$TRES/uts/fs/nfs/cthon" "$WORK/cthon-$1-$2" || exit 1
+        exit "$rc"
+    )
+    for v in 3 4; do
+        for s in krb5 krb5i krb5p; do cthon_mode "$v" "$s" || break 2; done
+    done
+    (cd /opt/stc/suites/nfs/sharemnt/tests/krb5 && stf_unconfigure)
+
+NFS server cleanup
+
+    unshare "$EXPORT"
+
+4. DIY gss_api, rpcsec_gss and pam-krb5
+
+    # Set each suite's env.sh for the test realm. Compare each assertion with the baseline.
+    # Expect no new FAIL or NORESULT in the results2 summaries.
+    export REALM KRB5_CONF_REALM="$REALM" EXPECT=/usr/bin/expect
+    for suite in gss_api rpcsec_gss; do
+        (cd "$TSRC/lib/libgss/$suite" && /usr/bin/make results2 USER=root)
+    done
+
+PAM (LPASSWD is the test password, PAM_TEST_PASSWORD_HASH its hash)
+
+    touch "$WORK/pam.started"
+    export LPASSWD PAM_TEST_PASSWORD_HASH
+    export PAM_LOG_SVC=$(svcs -H -o state,fmri system-log | awk '$1 == "online" {print $2}')
+    (cd "$TSRC" && gpatch -p1 < "$COMP/test/ontest-pam-fixture.patch")    # Once per test tree
+    cd "$TSRC/security/pam-krb5"
+    bin="$TBIN/security/pam-krb5/bin"
+    for abi in 32 64; do
+        /usr/bin/make install USER=root && /usr/bin/make configure USER=root || break
+        if [ "$abi" = 64 ]; then
+            cc -m64 -o "$bin/pamtest" src/pamtest.c -lpam || break
+            cc -m64 -o "$bin/getcreds" src/getcreds.c -lnsl -lsocket -lgss || break
+        fi
+        file "$bin/pamtest" "$bin/getcreds"        # Must match the selected ABI
+        /usr/bin/make execute USER=root
+        mv "$TRES/security/pam-krb5/journal" "$WORK/pam-$abi.journal" || break
+        "$TBIN/util/stc/bin/stc_filter" "$WORK/pam-$abi.journal"
+    done
+    /usr/bin/make install USER=root               # Restore default helpers
+
+    # Expect PASS for both ABIs, including PKINIT TGT acquisition. Look for new cores
+    # in the configured core directory (COREDIR). Restore account and PAM settings afterward.
+    # Skip krb5-srv-cmd (disabled).
+    coreadm
+    find "$COREDIR" -type f -newer "$WORK/pam.started" -print
+
+5. AK appliance
+
+   aktest (debug)     https://confluence.oraclecorp.com/confluence/pages/viewpage.action?pageId=3527091461
+   ARTAS (non-debug)  https://artas.us.oracle.com
+
+Reporting
+
+- CI Test Plan and RTI: versions, pass/fail/skip counts and unexpected cores.
+- Preserve original journals. Report reruns using test/ patches separately.

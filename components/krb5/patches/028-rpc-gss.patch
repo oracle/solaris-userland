@@ -32,6 +32,10 @@
 #
 # This patch is Solaris specific and is not intended for upstream contribution.
 # In the future MIT might provide support for system native RPC implementation.
+# Preserve the kadm5 XDR limits and adapt new xdr_free() calls to Solaris.
+# Normalize at most three RPC padding zeros before strict GSS name import.
+# The limit values are retained from upstream:
+# Source: https://github.com/krb5/krb5/commit/b6ab8218368c5eaa7a321474fd56c74e1a0280fc
 # Patch source: in-house
 #
 --- a/src/build-tools/krb5-config.in
@@ -1129,7 +1133,7 @@
      if (ret->code)
          goto exit_func;
  
-@@ -1283,7 +1386,7 @@ krb5_free_error_message(handle->context,
+@@ -1286,7 +1389,7 @@ krb5_free_error_message(handle->context,
      }
  
  exit_func:
@@ -1138,7 +1142,7 @@
      return TRUE;
  }
  
-@@ -1295,10 +1398,11 @@ gss_buffer_desc                 client_n
+@@ -1298,10 +1401,11 @@ gss_buffer_desc                 client_n
      gss_buffer_desc                 service_name = GSS_C_EMPTY_BUFFER;
      kadm5_server_handle_t           handle;
      const char                      *errmsg = NULL;
@@ -1151,7 +1155,7 @@
      if (ret->code)
          goto exit_func;
  
-@@ -1323,7 +1427,7 @@ krb5_free_error_message(handle->context,
+@@ -1329,7 +1433,7 @@ krb5_free_error_message(handle->context,
      }
  
  exit_func:
@@ -1160,7 +1164,7 @@
      return TRUE;
  }
  
-@@ -1335,10 +1439,11 @@ gss_buffer_desc                 client_n
+@@ -1341,10 +1445,11 @@ gss_buffer_desc                 client_n
      gss_buffer_desc                 service_name = GSS_C_EMPTY_BUFFER;
      kadm5_server_handle_t           handle;
      const char                      *errmsg = NULL;
@@ -1173,7 +1177,7 @@
      if (ret->code)
          goto exit_func;
  
-@@ -1364,7 +1469,7 @@ krb5_free_error_message(handle->context,
+@@ -1373,7 +1478,7 @@ krb5_free_error_message(handle->context,
      }
  
  exit_func:
@@ -1182,7 +1186,7 @@
      return TRUE;
  }
  
-@@ -1378,12 +1483,13 @@ kadm5_ret_t         ret2;
+@@ -1387,12 +1492,13 @@ kadm5_ret_t         ret2;
      kadm5_principal_ent_rec     caller_ent;
      kadm5_server_handle_t       handle;
      const char                  *errmsg = NULL, *cpolicy = NULL;
@@ -1197,7 +1201,7 @@
      if (ret->code)
          goto exit_func;
  
-@@ -1417,7 +1523,7 @@ }
+@@ -1429,7 +1535,7 @@ }
  
  exit_func:
      (void)kadm5_free_principal_ent(handle->lhandle, &caller_ent);
@@ -1206,7 +1210,7 @@
      return TRUE;
  }
  
-@@ -1429,10 +1535,11 @@ gss_buffer_desc                 client_n
+@@ -1441,10 +1547,11 @@ gss_buffer_desc                 client_n
      gss_buffer_desc                 service_name = GSS_C_EMPTY_BUFFER;
      kadm5_server_handle_t           handle;
      const char                      *errmsg = NULL;
@@ -1219,7 +1223,7 @@
      if (ret->code)
          goto exit_func;
  
-@@ -1459,7 +1566,7 @@ krb5_free_error_message(handle->context,
+@@ -1471,7 +1578,7 @@ krb5_free_error_message(handle->context,
      }
  
  exit_func:
@@ -1228,7 +1232,7 @@
      return TRUE;
  }
  
-@@ -1472,7 +1579,7 @@ kadm5_server_handle_t          handle;
+@@ -1484,7 +1591,7 @@ kadm5_server_handle_t          handle;
      const char                     *errmsg = NULL;
  
      ret->code = stub_setup(*arg, rqstp, NULL, &handle, &ret->api_version,
@@ -1237,7 +1241,7 @@
      if (ret->code)
          goto exit_func;
  
-@@ -1487,7 +1594,7 @@ if (errmsg != NULL)
+@@ -1499,7 +1606,7 @@ if (errmsg != NULL)
          krb5_free_error_message(handle->context, errmsg);
  
  exit_func:
@@ -1246,7 +1250,7 @@
      return TRUE;
  }
  
-@@ -1501,10 +1608,11 @@ gss_buffer_desc             service_name
+@@ -1513,10 +1620,11 @@ gss_buffer_desc             service_name
      kadm5_server_handle_t       handle;
  
      const char                  *errmsg = NULL;
@@ -1259,7 +1263,7 @@
      if (ret->code)
          goto exit_func;
  
-@@ -1528,7 +1636,7 @@ }
+@@ -1540,7 +1648,7 @@ }
  
  exit_func:
      kadm5_free_principal_ent(handle, &rec);
@@ -1268,7 +1272,7 @@
      return TRUE;
  }
  
-@@ -1541,10 +1649,11 @@ gss_buffer_desc                 client_n
+@@ -1553,10 +1661,11 @@ gss_buffer_desc                 client_n
      gss_buffer_desc                 service_name = GSS_C_EMPTY_BUFFER;
      kadm5_server_handle_t           handle;
      const char                      *errmsg = NULL;
@@ -1281,7 +1285,7 @@
      if (ret->code)
          goto exit_func;
  
-@@ -1568,7 +1677,7 @@ }
+@@ -1580,7 +1689,7 @@ }
  
  exit_func:
      kadm5_free_principal_ent(handle, &rec);
@@ -1290,7 +1294,7 @@
      return TRUE;
  }
  
-@@ -1581,10 +1690,11 @@ gss_buffer_desc                 client_n
+@@ -1593,10 +1702,11 @@ gss_buffer_desc                 client_n
      gss_buffer_desc                 service_name = GSS_C_EMPTY_BUFFER;
      kadm5_server_handle_t           handle;
      const char                      *errmsg = NULL;
@@ -1303,7 +1307,7 @@
      if (ret->code)
          goto exit_func;
  
-@@ -1609,7 +1719,7 @@ }
+@@ -1621,7 +1731,7 @@ }
  
  exit_func:
      kadm5_free_principal_ent(handle, &rec);
@@ -1312,7 +1316,7 @@
      return TRUE;
  }
  
-@@ -1624,7 +1734,7 @@ size_t clen, slen;
+@@ -1636,7 +1746,7 @@ size_t clen, slen;
      char *cdots, *sdots;
  
      ret->code = stub_setup(*arg, rqstp, NULL, &handle, &ret->api_version,
@@ -1321,7 +1325,7 @@
      if (ret->code)
          goto exit_func;
  
-@@ -1650,18 +1760,27 @@ if (errmsg != NULL)
+@@ -1662,18 +1772,36 @@ if (errmsg != NULL)
          krb5_free_error_message(handle->context, errmsg);
  
  exit_func:
@@ -1334,9 +1338,10 @@
  rqst2name(struct svc_req *rqstp)
  {
 +    OM_uint32 maj_stat, min_stat;
-+    gss_name_t name;
++    gss_name_t name = GSS_C_NO_NAME;
 +    rpc_gss_rawcred_t * raw_cred;
 +    gss_buffer_desc name_buff;
++    size_t padding, rpc_length;
  
 -    if (rqstp->rq_cred.oa_flavor == RPCSEC_GSS)
 -        return rqstp->rq_clntname;
@@ -1345,16 +1350,24 @@
 +    rpc_gss_getcred(rqstp, &raw_cred, NULL, NULL);
 +    name_buff.value = raw_cred->client_principal->name;
 +    name_buff.length = raw_cred->client_principal->len;
-+    maj_stat = gss_import_name(&min_stat, &name_buff,
-+                               (gss_OID) GSS_C_NT_EXPORT_NAME, &name);
-+    if (maj_stat != GSS_S_COMPLETE) {
-+        return (NULL);
++    rpc_length = name_buff.length;
++    for (padding = 0; padding <= 3; padding++) {
++        maj_stat = gss_import_name(&min_stat, &name_buff,
++                                   (gss_OID) GSS_C_NT_EXPORT_NAME, &name);
++        if (maj_stat == GSS_S_COMPLETE)
++            return (name);
++        /* Solaris RPC zero-pads exported names to a four-byte boundary. */
++        if (padding == 3 || (rpc_length & 3) != 0 ||
++            name_buff.length == 0 ||
++            ((unsigned char *)name_buff.value)[name_buff.length - 1] != 0)
++            break;
++        name_buff.length--;
 +    }
-+    return (name);
++    return (NULL);
  }
  
  bool_t
-@@ -1674,10 +1793,11 @@ gss_buffer_desc                 client_n
+@@ -1686,10 +1814,11 @@ gss_buffer_desc                 client_n
      gss_buffer_desc                 service_name = GSS_C_EMPTY_BUFFER;
      kadm5_server_handle_t           handle;
      const char                      *errmsg = NULL;
@@ -1367,7 +1380,7 @@
      if (ret->code)
          goto exit_func;
  
-@@ -1719,7 +1839,7 @@ }
+@@ -1731,7 +1860,7 @@ }
  
  exit_func:
      kadm5_free_principal_ent(handle, &rec);
@@ -1376,7 +1389,7 @@
      return TRUE;
  }
  
-@@ -1731,10 +1851,11 @@ gss_buffer_desc                 client_n
+@@ -1743,10 +1872,11 @@ gss_buffer_desc                 client_n
      gss_buffer_desc                 service_name = GSS_C_EMPTY_BUFFER;
      kadm5_server_handle_t           handle;
      const char                      *errmsg = NULL;
@@ -1389,7 +1402,7 @@
      if (ret->code)
          goto exit_func;
  
-@@ -1754,6 +1875,6 @@ krb5_free_error_message(handle->context,
+@@ -1766,6 +1896,6 @@ krb5_free_error_message(handle->context,
      }
  
  exit_func:
@@ -1399,7 +1412,7 @@
  }
 --- a/src/kprop/kpropd.c
 +++ b/src/kprop/kpropd.c
-@@ -612,13 +612,14 @@ enum clnt_stat status;
+@@ -620,13 +620,14 @@ enum clnt_stat status;
  
      memset(&clnt_res, 0, sizeof(clnt_res));
  
@@ -1734,6 +1747,19 @@
  krb5_error_code kadm5_init_krb5_context (krb5_context *);
  
  krb5_error_code kadm5_init_iprop(void *server_handle, char **db_args);
+--- a/src/lib/kadm5/admin_xdr.h
++++ b/src/lib/kadm5/admin_xdr.h
+@@ -9,6 +9,10 @@
+ #include    <kadm5/admin.h>
+ #include    "kadm_rpc.h"
+ #include    "server_internal.h"
++
++/* Retain the upstream kadm5 XDR limits with Solaris RPC headers. */
++#define GSSRPC_MAX_ELEMENT_SIZE (64U * 1024U)
++#define GSSRPC_MAX_ARRAY_COUNT 8192U
+ 
+ bool_t      xdr_ui_4(XDR *xdrs, krb5_ui_4 *objp);
+ bool_t	    xdr_nullstring(XDR *xdrs, char **objp);
 --- a/src/lib/kadm5/alt_prof.c
 +++ b/src/lib/kadm5/alt_prof.c
 @@ -455,6 +455,7 @@ krb5_int32 ivalue;
@@ -2541,6 +2567,17 @@
  #include <krb5.h>
  #include <errno.h>
  #include <kadm5/admin.h>
+@@ -366,8 +366,8 @@
+      return TRUE;
+ 
+ decode_fail:
+-     xdr_free((xdrproc_t)xdr_krb5_tl_data, &tl);
+-     xdr_free((xdrproc_t)xdr_krb5_tl_data, &tl2);
++     xdr_free((xdrproc_t)xdr_krb5_tl_data, (char *)&tl);
++     xdr_free((xdrproc_t)xdr_krb5_tl_data, (char *)&tl2);
+      return FALSE;
+ }
+ 
 --- a/src/lib/kadm5/server_internal.h
 +++ b/src/lib/kadm5/server_internal.h
 @@ -273,4 +273,8 @@ krb5_principal alias, krb5_principal tar
@@ -2674,7 +2711,7 @@
  {
 --- a/src/lib/krb5/os/locate_kdc.c
 +++ b/src/lib/krb5/os/locate_kdc.c
-@@ -890,6 +890,14 @@ return k5_locate_server(context, realm,
+@@ -889,6 +889,14 @@ return k5_locate_server(context, realm,
  }
  
  krb5_error_code

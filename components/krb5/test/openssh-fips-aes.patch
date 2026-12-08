@@ -1,0 +1,44 @@
+# Copyright (c) 2026, Oracle and/or its affiliates.
+#
+# Test-only AES configuration for OpenSSH STC FIPS KDC fixtures.
+# Apply in a disposable guest; preserve the unmodified suite result.
+# Patch source: in-house
+#
+--- a/lib/setupKDC.kshlib
++++ b/lib/setupKDC.kshlib
+@@ -69,11 +69,11 @@
+ 
+ 	$ECHO $PRINC_PASSWD >$OBJ/pwfile
+ 
+-	# mapping supported_enctypes in kdc.conf because only
+-	# des3-cbc-sha1-kd is approved in FIPS mode.
++	# Configure the FIPS test KDC with AES.
++	# Kerberos no longer enables 3DES by default.
+ 	if [[ "$FIPS" == "TRUE" ]]; then
+ 		${CTI_GOSU} $EXPECT ${BIN_DIR}/kdcmgr_create_master.exp \
+-		    -s des3-cbc-sha1-kd -e des3-cbc-sha1-kd \
++		    -s aes256-cts-hmac-sha1-96 -e aes256-cts-hmac-sha1-96 \
+ 		    -a $ADMIN_PRINC -p $OBJ/pwfile -r EXAMPLE.COM create master
+ 	else
+ 		${CTI_GOSU} $EXPECT ${BIN_DIR}/kdcmgr_create_master.exp \
+@@ -148,16 +148,15 @@
+ 	${CTI_GOSU} $CP $OBJ/krb5.conf /etc/krb5/krb5.conf
+ 
+ 	#
+-	# mapping enctype in krb5.conf because only
+-	# des3-cbc-sha1-kd is approved in FIPS mode.
++	# Configure the FIPS test client with the same AES enctype.
+ 	#
+ 	if [[ "$FIPS" == "TRUE" ]]; then
+ 		$AWK '
+ 			{print $0}
+ 			$1 ~ /^\[libdefaults]/{
+-				print "\tdefault_tgs_enctypes = des3-cbc-sha1-kd";
+-				print "\tdefault_tkt_enctypes = des3-cbc-sha1-kd";
+-				print "\tpermitted_enctypes = des3-cbc-sha1-kd"
++				print "\tdefault_tgs_enctypes = aes256-cts-hmac-sha1-96";
++				print "\tdefault_tkt_enctypes = aes256-cts-hmac-sha1-96";
++				print "\tpermitted_enctypes = aes256-cts-hmac-sha1-96"
+ 			}' /etc/krb5/krb5.conf > $OBJ/krb5.conf
+ 		e=$?
+ 		if (( e != 0 )); then

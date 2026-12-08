@@ -1,0 +1,17 @@
+# Copyright (c) 2026, Oracle and/or its affiliates.
+#
+# Test-only correction of the shell variable boundary in the cache glob.
+# Match and remove only the selected test user's cache files.
+# Patch source: in-house
+#
+--- a/tests/functional/gssapi_auth/gssapi_auth_commonfunc
++++ b/tests/functional/gssapi_auth/gssapi_auth_commonfunc
+@@ -73,7 +73,7 @@
+ 	# The value of KRB5CCNAME on the client should not be printed.
+ 	#
+ 	typeset uid=$($GETENT passwd $testuser | $CUT -d: -f3)
+-	typeset non_default_cache="/tmp/krb5cc_$uid_*"
++	typeset non_default_cache="/tmp/krb5cc_${uid}_*"
+ 
+ 	typeset times_path=$($GREP -c "${non_default_cache}" \
+ 	    $OBJ/ssh_klist.log)

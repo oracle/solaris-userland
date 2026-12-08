@@ -1,0 +1,62 @@
+# Copyright (c) 2026, Oracle and/or its affiliates.
+#
+# Test-only normalization of the padded Solaris RPC principal field.
+# Apply only to an isolated ontest copy; retain unmodified suite results.
+# All original functional assertions remain in effect.
+# Patch source: in-house
+#
+--- a/usr/ontest/lib/libgss/rpcsec_gss/rp_auth.12.c
++++ b/usr/ontest/lib/libgss/rpcsec_gss/rp_auth.12.c
+@@ -17,6 +17,8 @@
+ #include "rpc_test.h"
+ 
+ static bool_t xdr_expected_args(XDR *, caddr_t);
++static OM_uint32 rpc_import_name(OM_uint32 *, const gss_buffer_desc *,
++    gss_OID, gss_name_t *);
+ static int get_realm(rpc_gss_principal_t, char *);
+ static int verify_client_principal(rpc_gss_principal_t, char *, char *);
+ static void cleanup(int, CLIENT *);
+@@ -276,7 +278,7 @@
+ 
+ 	input_name.length = principal->len;
+ 	input_name.value = &principal->name[0];
+-	if (gss_import_name(&minor_status, &input_name,
++	if (rpc_import_name(&minor_status, &input_name,
+ 	    (gss_OID)GSS_C_NT_EXPORT_NAME, &target_name) != GSS_S_COMPLETE) {
+ 		return (FALSE); /* failure */
+ 	}
+@@ -320,7 +322,7 @@
+ 	/* convert principal name into internal representation */
+ 	input_name.length = client_principal->len;
+ 	input_name.value = &client_principal->name[0];
+-	if (gss_import_name(&minor_status, &input_name,
++	if (rpc_import_name(&minor_status, &input_name,
+ 	    (gss_OID)GSS_C_NT_EXPORT_NAME, &target_name) != GSS_S_COMPLETE) {
+ 		return (1);
+ 	}
+@@ -338,3 +340,25 @@
+ 		return (FALSE);
+ 	return (TRUE);
+ }
++
++/* Convert the zero-padded RPC principal field to an exact GSS token. */
++static OM_uint32
++rpc_import_name(OM_uint32 *minor, const gss_buffer_desc *input,
++    gss_OID type, gss_name_t *name)
++{
++    gss_buffer_desc token = *input;
++    size_t padding;
++    OM_uint32 major;
++
++    for (padding = 0; padding <= 3; padding++) {
++        major = gss_import_name(minor, &token, type, name);
++        if (major == GSS_S_COMPLETE)
++            return (major);
++        if (padding == 3 || (input->length & 3) != 0 ||
++            token.length == 0 ||
++            ((unsigned char *)token.value)[token.length - 1] != 0)
++            break;
++        token.length--;
++    }
++    return (major);
++}

@@ -1,0 +1,19 @@
+# Copyright (c) 2026, Oracle and/or its affiliates.
+#
+# Test-only compatibility with current nroff diagnostics.
+# Keep the original Cthon result; rerun general separately after applying.
+# Patch source: in-house
+#
+--- a/uts/fs/nfs/cthon/general/runtests.wrk
++++ b/uts/fs/nfs/cthon/general/runtests.wrk
+@@ -89,6 +89,10 @@
+ $TIME nroff < nroff.tbl > nroff.out 2>> nroff.time || cat nroff.time
+ rm nroff.out nroff.tbl
+ set -e
++# Current nroff emits this layout warning before the timing records.
++# Keep other diagnostics and all workload commands unchanged.
++/usr/bin/egrep -v '^nroff[.]in:[0-9]+: warning: table wider than line length minus indentation$' nroff.time > nroff.new
++mv -f nroff.new nroff.time
+ ./stat nroff.time
+ set +e
+ 

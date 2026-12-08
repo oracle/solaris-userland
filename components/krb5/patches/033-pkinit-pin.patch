@@ -16,7 +16,7 @@
   * SUCH DAMAGES.
   */
 +/*
-+ * Copyright (c) 2008, 2015, Oracle and/or its affiliates. All rights reserved.
++ * Copyright (c) 2008, 2026, Oracle and/or its affiliates. All rights reserved.
 + */
  
  #ifndef _PKINIT_H
@@ -41,7 +41,7 @@
   */
  
 +/*
-+ * Copyright (c) 2008, 2015, Oracle and/or its affiliates. All rights reserved.
++ * Copyright (c) 2008, 2026, Oracle and/or its affiliates. All rights reserved.
 + */
 +
  #include "k5-int.h"
@@ -65,7 +65,7 @@
   */
  
 +/*
-+ * Copyright (c) 2008, 2018, Oracle and/or its affiliates. All rights reserved.
++ * Copyright (c) 2008, 2026, Oracle and/or its affiliates. All rights reserved.
 + */
 +
  #include "k5-int.h"
@@ -79,7 +79,7 @@
      /* These are crypto-specific. */
      struct plugin_file_handle *p11_module;
      CK_SESSION_HANDLE session;
-@@ -1562,6 +1567,7 @@ ctx->p11_module = NULL;
+@@ -1585,6 +1590,7 @@ ctx->p11_module = NULL;
      ctx->slotid = PK_NOSLOT;
      ctx->token_label = NULL;
      ctx->cert_label = NULL;
@@ -87,15 +87,16 @@
      ctx->session = CK_INVALID_HANDLE;
      ctx->p11 = NULL;
  #endif
-@@ -1596,6 +1602,7 @@ free(ctx->cert_id);
+@@ -1619,6 +1625,8 @@ free(ctx->cert_id);
      free(ctx->cert_label);
      ctx->p11_module_name = ctx->token_label = ctx->cert_label = NULL;
      ctx->cert_id = NULL;
 +    zapfreestr(ctx->PIN);
++    ctx->PIN = NULL;
  #endif
  }
  
-@@ -3442,6 +3449,32 @@ krb5int_close_plugin(handle);
+@@ -3487,6 +3495,32 @@ krb5int_close_plugin(handle);
      return err;
  }
  
@@ -128,7 +129,16 @@
  static krb5_error_code
  pkinit_login(krb5_context context,
               pkinit_identity_crypto_context id_cryptoctx,
-@@ -3458,6 +3491,15 @@ krb5_prompt_type prompt_type;
+@@ -3494,7 +3528,7 @@
+ {
+     krb5_error_code ret = 0;
+     CK_RV rv;
+-    krb5_data rdat;
++    krb5_data rdat = empty_data();
+     char *prompt;
+     const char *warning;
+     krb5_prompt kprompt;
+@@ -3503,6 +3537,15 @@ krb5_prompt_type prompt_type;
      if (tip->flags & CKF_PROTECTED_AUTHENTICATION_PATH) {
          rdat.data = NULL;
          rdat.length = 0;
@@ -144,7 +154,7 @@
      } else if (password != NULL) {
          rdat.data = strdup(password);
          rdat.length = strlen(password);
-@@ -3465,6 +3507,13 @@ } else if (id_cryptoctx->prompter == NUL
+@@ -3510,6 +3553,13 @@ } else if (id_cryptoctx->prompter == NUL
          ret = KRB5_LIBOS_CANTREADPWD;
          rdat.data = NULL;
      } else {
@@ -158,7 +168,7 @@
          if (tip->flags & CKF_USER_PIN_LOCKED)
              warning = " (Warning: PIN locked)";
          else if (tip->flags & CKF_USER_PIN_FINAL_TRY)
-@@ -3473,11 +3522,14 @@ else if (tip->flags & CKF_USER_PIN_COUNT
+@@ -3518,11 +3568,14 @@ else if (tip->flags & CKF_USER_PIN_COUNT
              warning = " (Warning: PIN count low)";
          else
              warning = "";
@@ -175,7 +185,7 @@
  
          kprompt.prompt = prompt;
          kprompt.hidden = 1;
-@@ -3488,7 +3540,7 @@ /* PROMPTER_INVOCATION */
+@@ -3533,7 +3586,7 @@ /* PROMPTER_INVOCATION */
          k5int_set_prompt_types(context, &prompt_type);
          ret = (*id_cryptoctx->prompter)(context, id_cryptoctx->prompter_data,
                                          NULL, NULL, 1, &kprompt);
@@ -184,10 +194,11 @@
          free(prompt);
      }
  
-@@ -3499,10 +3551,15 @@ if (rv != CKR_OK)
+@@ -3544,10 +3597,15 @@ if (rv != CKR_OK)
              ret = p11err(context, rv, "C_Login");
      }
-     free(rdat.data);
+-    free(rdat.data);
++
 +    zapfree(rdat.data, rdat.length);
  
      return ret;
@@ -200,7 +211,7 @@
  static krb5_error_code
  pkinit_open_session(krb5_context context,
                      pkinit_identity_crypto_context cctx)
-@@ -3710,6 +3767,92 @@ id_cryptoctx->p11->C_FindObjectsFinal(id
+@@ -3755,6 +3813,92 @@ id_cryptoctx->p11->C_FindObjectsFinal(id
      if (rv != CKR_OK)
          return p11err(context, rv, _("C_FindObjects"));
      if (count < 1) {
@@ -211,7 +222,7 @@
 +         * (RSA-only; non-RSA certs skip fallback.)
 +         */
 +        EVP_PKEY *pub;
-+        BIGNUM *bn_n;
++        BIGNUM *bn_n = NULL;
 +        unsigned char *n_bytes;
 +        int n_len_i;
 +        CK_KEY_TYPE keytype;
@@ -293,7 +304,7 @@
          k5_setmsg(context, KRB5KDC_ERR_PREAUTH_FAILED,
                    _("Found no private keys in PKCS11 token"));
          return KRB5KDC_ERR_PREAUTH_FAILED;
-@@ -4131,6 +4274,9 @@ rdat.length = strlen(tmp);
+@@ -4176,6 +4320,9 @@ rdat.length = strlen(tmp);
          } else if (id_cryptoctx->prompter == NULL) {
              /* We can't use a prompter. */
              goto cleanup;
@@ -303,7 +314,7 @@
          } else {
              /* Ask using a prompter. */
              memset(prompt_reply, '\0', sizeof(prompt_reply));
-@@ -4150,7 +4296,7 @@ /* PROMPTER_INVOCATION */
+@@ -4195,7 +4342,7 @@ /* PROMPTER_INVOCATION */
              k5int_set_prompt_types(context, &prompt_type);
              r = (*id_cryptoctx->prompter)(context, id_cryptoctx->prompter_data,
                                            NULL, NULL, 1, &kprompt);
@@ -312,7 +323,7 @@
              if (r) {
                  TRACE_PKINIT_PKCS_PROMPT_FAIL(context);
                  goto cleanup;
-@@ -4521,6 +4667,11 @@ id_cryptoctx->cert_label = strdup(idopts
+@@ -4566,6 +4713,11 @@ id_cryptoctx->cert_label = strdup(idopts
          if (id_cryptoctx->cert_label == NULL)
              return ENOMEM;
      }
@@ -331,7 +342,7 @@
   */
  
 +/*
-+ * Copyright (c) 2008, 2015, Oracle and/or its affiliates. All rights reserved.
++ * Copyright (c) 2008, 2026, Oracle and/or its affiliates. All rights reserved.
 + */
 +
  #include "pkinit.h"

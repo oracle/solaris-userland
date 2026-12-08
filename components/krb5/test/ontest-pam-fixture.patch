@@ -1,0 +1,62 @@
+# Copyright (c) 2026, Oracle and/or its affiliates.
+#
+# Test-only PAM fixture: generated user hash, explicit online logger, and
+# correct PKINIT KDC identity/trust and native Solaris PKCS#11 module.
+# Patch source: in-house
+#
+--- a/security/pam-krb5/usr_setup/go_setup.sh
++++ b/security/pam-krb5/usr_setup/go_setup.sh
+@@ -51,7 +51,7 @@
+     echo "Added user: $1 "
+     # Update /etc/shadow file
+     passwd -d $1
+-	pw=`grep "^root" /etc/shadow | cut -d: -f2` && \
++	pw="${PAM_TEST_PASSWORD_HASH:?}" && \
+         cp -p /etc/shadow /etc/shadow.old && \
+         sed "s%^${1}::%${1}:${pw}:%1" </etc/shadow.old >/etc/shadow
+ }
+--- a/security/pam-krb5/pkinit_setup/go_setup.sh
++++ b/security/pam-krb5/pkinit_setup/go_setup.sh
+@@ -35,7 +35,7 @@
+ #
+ cp /etc/syslog.conf /etc/syslog.conf.bak
+ echo "*.debug		/var/adm/messages" >> /etc/syslog.conf
+-svcadm restart system-log
++svcadm restart "${PAM_LOG_SVC:?}"
+ 
+ make_ca_config() {
+ 	#
+--- a/security/pam-krb5/stc_go_cleanup.sh
++++ b/security/pam-krb5/stc_go_cleanup.sh
+@@ -56,7 +56,7 @@
+ #restore etc/syslog.conf and restart system-log
+ #
+ cp /etc/syslog.conf.bak /etc/syslog.conf
+-svcadm restart system-log
++svcadm restart "${PAM_LOG_SVC:?}"
+ 
+ #
+ #cleanup users and syslog backup file
+--- a/security/pam-krb5/common.sh
++++ b/security/pam-krb5/common.sh
+@@ -128,7 +128,8 @@
+ 			awk '
+ 			   {print $0}
+ 			    $1 ~ /^'$KRB5_CONF_REALM'$/ {
+-				    print "pkinit_identities = DIR:'$CA_DIR'"
++				    print "pkinit_identity = FILE:'$CA_DIR'/kdc.crt,'$CA_DIR'/kdc.key";
++				    print "pkinit_anchors = FILE:'$CA_DIR'/ca.crt"
+ 			    }' $TMPDIR/kdc.conf.tmp.$$ >/etc/krb5/kdc.conf || {
+ 				echo "Couldn't change kdc.conf"
+ 				teststatus=$FAIL
+@@ -138,9 +139,8 @@
+ 			awk '
+ 			    {print $0}
+ 			    $1 ~ /^'$KRB5_CONF_REALM'$/ {
+-				print "pkinit_identity = FILE:'$CA_DIR'/kdc.crt,'$CA_DIR'/kdc.key";
+ 				print "pkinit_anchors = FILE:'$CA_DIR'/ca.crt";
+-				print "pkinit_identities = PKCS11: "
++				print "pkinit_identities = PKCS11:module_name=libpkcs11.so "
+ 			    }' $TMPDIR/krb5.conf.tmp.$$ >/etc/krb5/krb5.conf ||{
+ 				echo "Couldn't change krb5.conf"
+ 				teststatus=$FAIL

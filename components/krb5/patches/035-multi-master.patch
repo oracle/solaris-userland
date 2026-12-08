@@ -73,7 +73,7 @@
          if (retval == KADM5_BAD_CLIENT_PARAMS ||
 --- a/src/kprop/kpropd.c
 +++ b/src/kprop/kpropd.c
-@@ -637,7 +637,7 @@ {
+@@ -645,7 +645,7 @@ {
      kadm5_ret_t retval;
      krb5_principal iprop_svc_principal = NULL;
      void *server_handle = NULL;
@@ -82,7 +82,7 @@
      unsigned int pollin, backoff_time;
      int backoff_cnt = 0, reinit_cnt = 0;
      struct timeval iprop_start, iprop_end;
-@@ -655,8 +655,8 @@ pollin = params.iprop_poll_time;
+@@ -663,8 +663,8 @@ pollin = params.iprop_poll_time;
      if (pollin == 0)
          pollin = 10;
  
@@ -93,7 +93,7 @@
      if (retval) {
          com_err(progname, retval, _("%s: unable to get kiprop host based "
                                      "service name for realm %s\n"),
-@@ -688,9 +688,9 @@ if (debug) {
+@@ -696,9 +696,9 @@ if (debug) {
          fprintf(stderr, _("Initializing kadm5 as client %s\n"),
                  iprop_svc_princstr);
      }
@@ -105,7 +105,7 @@
                                    &params,
                                    KADM5_STRUCT_VERSION,
                                    KADM5_API_VERSION_4,
-@@ -992,7 +992,7 @@ fprintf(stderr, _("ERROR returned by pri
+@@ -1003,7 +1003,7 @@ fprintf(stderr, _("ERROR returned by pri
      syslog(LOG_ERR, _("ERROR returned by primary KDC, bailing.\n"));
  done:
      free(iprop_svc_princstr);

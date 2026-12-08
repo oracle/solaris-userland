@@ -123,7 +123,7 @@
 +}
 --- a/src/lib/gssapi/krb5/accept_sec_context.c
 +++ b/src/lib/gssapi/krb5/accept_sec_context.c
-@@ -467,7 +467,7 @@ gss_channel_bindings_t acceptor_cb,
+@@ -455,7 +455,7 @@ gss_channel_bindings_t acceptor_cb,
                   krb5_auth_context auth_context, krb5_flags ap_req_options,
                   krb5_authenticator *authenticator, krb5_gss_ctx_ext_t exts,
                   krb5_gss_cred_id_t *deleg_out, krb5_ui_4 *flags_out,
@@ -132,7 +132,7 @@
  {
      krb5_error_code code = 0;
      OM_uint32 status, option_id, token_flags;
-@@ -479,6 +479,15 @@ krb5_checksum cb_cksum;
+@@ -467,6 +467,15 @@ krb5_checksum cb_cksum;
      const uint8_t *token_cb, *option_bytes;
      struct k5input in;
      const krb5_checksum *cksum = authenticator->checksum;
@@ -148,7 +148,7 @@
  
      cb_cksum.contents = NULL;
  
-@@ -522,13 +531,21 @@ goto fail;
+@@ -510,13 +519,21 @@ goto fail;
          }
  
          k5_input_init(&in, cksum->contents, cksum->length);
@@ -174,7 +174,7 @@
          token_cb = k5_input_get_bytes(&in, cb_len);
          if (acceptor_cb != GSS_C_NO_CHANNEL_BINDINGS) {
              code = kg_checksum_channel_bindings(context, acceptor_cb,
-@@ -547,15 +564,15 @@ }
+@@ -535,15 +552,15 @@ }
          }
  
          /* Read the token flags and accept some of them as context flags. */
@@ -193,7 +193,7 @@
              option_bytes = k5_input_get_bytes(&in, option_len);
              option = make_data((uint8_t *)option_bytes, option_len);
              if (in.status) {
-@@ -675,6 +692,7 @@ {
+@@ -663,6 +680,7 @@ {
      krb5_context context;
      krb5_gss_cred_id_t cred = 0;
      krb5_data ap_rep, ap_req;
@@ -201,7 +201,7 @@
      krb5_error_code code;
      krb5_address addr, *paddr;
      krb5_authenticator *authdat = 0;
-@@ -840,7 +858,7 @@ major_status = process_checksum(minor_st
+@@ -828,7 +846,7 @@ major_status = process_checksum(minor_st
                                      auth_context, ap_req_options,
                                      authdat, exts,
                                      delegated_cred_handle ? &deleg_cred : NULL,
@@ -210,7 +210,7 @@
  
      if (major_status != GSS_S_COMPLETE)
          goto fail;
-@@ -872,6 +890,7 @@ ctx->auth_context = auth_context;
+@@ -860,6 +878,7 @@ ctx->auth_context = auth_context;
      ctx->initiate = 0;
      ctx->gss_flags = gss_flags | GSS_C_TRANS_FLAG;
      ctx->seed_init = 0;
@@ -250,7 +250,7 @@
  
 --- a/src/lib/gssapi/krb5/ser_sctx.c
 +++ b/src/lib/gssapi/krb5/ser_sctx.c
-@@ -137,6 +137,21 @@ return(kret);
+@@ -141,6 +141,21 @@ return(kret);
  }
  
  static krb5_error_code
@@ -272,7 +272,7 @@
  kg_seqstate_externalize(g_seqnum_state arg, krb5_octet **buffer,
                          size_t *lenremain)
  {
-@@ -150,6 +165,47 @@ return err;
+@@ -154,6 +169,47 @@ return err;
  }
  
  static krb5_error_code
@@ -320,7 +320,7 @@
  kg_seqstate_internalize(g_seqnum_state *argp, krb5_octet **buffer,
                          size_t *lenremain)
  {
-@@ -189,6 +245,25 @@ return 0;
+@@ -193,6 +249,25 @@ return 0;
  }
  
  static krb5_error_code
@@ -346,7 +346,7 @@
  kg_seqstate_size(g_seqnum_state arg, size_t *sizep)
  {
      krb5_error_code kret;
-@@ -276,7 +351,7 @@ if (!kret)
+@@ -280,7 +355,7 @@ if (!kret)
              kret = kg_oid_size(ctx->mech_used, &required);
  
          if (!kret && ctx->seqstate)
@@ -355,7 +355,7 @@
  
          if (!kret)
              kret = k5_size_context(ctx->k5_context, &required);
-@@ -340,6 +415,8 @@ (void) krb5_ser_pack_int32((krb5_int32)
+@@ -344,6 +419,8 @@ (void) krb5_ser_pack_int32((krb5_int32)
                                         &bp, &remain);
              (void) krb5_ser_pack_int32((krb5_int32) ctx->established,
                                         &bp, &remain);
@@ -364,7 +364,7 @@
              (void) krb5_ser_pack_int32((krb5_int32) ctx->have_acceptor_subkey,
                                         &bp, &remain);
              (void) krb5_ser_pack_int32((krb5_int32) ctx->seed_init,
-@@ -396,8 +473,25 @@ if (!kret && ctx->seq)
+@@ -400,8 +477,25 @@ if (!kret && ctx->seq)
                  kret = k5_externalize_keyblock(&ctx->seq->keyblock,
                                                 &bp, &remain);
  
@@ -392,7 +392,7 @@
  
              if (!kret)
                  kret = k5_externalize_context(ctx->k5_context, &bp, &remain);
-@@ -523,6 +617,8 @@ ctx->initiate = (int) ibuf;
+@@ -527,6 +621,8 @@ ctx->initiate = (int) ibuf;
              (void) krb5_ser_unpack_int32(&ibuf, &bp, &remain);
              ctx->established = (int) ibuf;
              (void) krb5_ser_unpack_int32(&ibuf, &bp, &remain);
@@ -401,7 +401,7 @@
              ctx->have_acceptor_subkey = (int) ibuf;
              (void) krb5_ser_unpack_int32(&ibuf, &bp, &remain);
              ctx->seed_init = (int) ibuf;
-@@ -600,7 +696,7 @@ kret = 0;
+@@ -604,7 +700,7 @@ kret = 0;
              }
  
              if (!kret) {
@@ -410,7 +410,7 @@
                  if (kret == EINVAL)
                      kret = 0;
              }
-@@ -615,6 +711,25 @@ &bp, &remain);
+@@ -619,6 +715,25 @@ &bp, &remain);
              if (!kret)
                  kret = krb5_ser_unpack_int32(&ibuf, &bp, &remain);
              ctx->proto = ibuf;

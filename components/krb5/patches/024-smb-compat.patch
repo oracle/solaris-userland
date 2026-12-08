@@ -16,7 +16,7 @@
 #
 --- a/src/lib/gssapi/krb5/accept_sec_context.c
 +++ b/src/lib/gssapi/krb5/accept_sec_context.c
-@@ -688,8 +688,6 @@ krb5_ticket * ticket = NULL;
+@@ -676,8 +676,6 @@ krb5_ticket * ticket = NULL;
      const gss_OID_desc *mech_used = NULL;
      OM_uint32 major_status;
      OM_uint32 tmp_minor_status;
@@ -25,7 +25,7 @@
      gss_cred_id_t defcred = GSS_C_NO_CREDENTIAL;
      krb5_gss_cred_id_t deleg_cred = NULL;
      krb5int_access kaccess;
-@@ -1195,6 +1193,8 @@ ((gss_flags & GSS_C_MUTUAL_FLAG) ||
+@@ -1180,6 +1178,8 @@ ((gss_flags & GSS_C_MUTUAL_FLAG) ||
           (request->ap_options & AP_OPTS_MUTUAL_REQUIRED) ||
           major_status == GSS_S_CONTINUE_NEEDED)) {
          unsigned int tmsglen;
@@ -34,7 +34,7 @@
  
          /*
           * The client is expecting a response, so we can send an
-@@ -1202,6 +1202,31 @@ * error token back
+@@ -1187,6 +1187,31 @@ * error token back
           */
          memset(&krb_error_data, 0, sizeof(krb_error_data));
  
@@ -90,7 +90,7 @@
  
  	ret = GSS_S_DEFECTIVE_TOKEN;
  	der_mechTypes.length = 0;
-@@ -3086,6 +3094,7 @@ OM_uint32 major_status = GSS_S_COMPLETE,
+@@ -3091,6 +3099,7 @@ OM_uint32 major_status = GSS_S_COMPLETE,
  	gss_OID_set mechs, goodmechs;
  	gss_OID_set_desc except_attrs;
  	gss_OID_desc attr_oids[3];
@@ -98,7 +98,7 @@
  
  	*rmechs = GSS_C_NO_OID_SET;
  
-@@ -3122,6 +3131,28 @@ mechs = goodmechs;
+@@ -3127,6 +3136,28 @@ mechs = goodmechs;
  		}
  	}
  
