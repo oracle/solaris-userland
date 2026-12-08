@@ -1,0 +1,31 @@
+Run the existing CLI tests in the Solaris patched source tree.
+
+The gate's patch command creates numbered backup files ending in '~'. They
+are inputs to patch recovery, not executable test cases. Exclude them from
+test discovery without excluding any upstream test script.
+
+The levels test compares its complete stderr, including shell verbose output.
+Solaris /bin/sh reads ahead differently, omits some blank lines, and places
+command output after the next blank line. Use Bash to retain the existing
+exact-output assertion and reference file unchanged.
+
+These test-discovery and shell changes are Solaris-specific.
+
+--- a/tests/cli-tests/run.py
++++ b/tests/cli-tests/run.py
+@@ -61,6 +61,7 @@
+     ".glob",
+     ".ignore",
+     ".exit",
++    "~",
+ ]
+ 
+ 
+--- a/tests/cli-tests/compression/levels.sh
++++ b/tests/cli-tests/compression/levels.sh
+@@ -1,4 +1,4 @@
+-#!/bin/sh
++#!/usr/bin/bash
+ 
+ set -e
+ set -v

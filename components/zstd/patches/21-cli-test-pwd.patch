@@ -1,0 +1,35 @@
+From fbfb6b145244879b9add4eb8ef98cdc0673dd023 Mon Sep 17 00:00:00 2001
+From: Petr Sumbera <petr.sumbera@oracle.com>
+Date: Fri, 4 Dec 2026 14:34:25 +0000
+Subject: [PATCH] cli-tests: synchronize PWD with subprocess working
+ directories
+
+Python changes the child's directory for cwd= without updating its inherited PWD. Children that retain PWD can therefore use paths relative to the runner's original directory instead of their test scratch directory.
+
+Set PWD when launching both test cases and setup/teardown hooks. Add a portable regression covering both launch paths without relying on a shell that repairs PWD automatically.
+
+Upstream: https://github.com/meta/zstd/pull/5110
+
+Select the two CLI-runner environment corrections.
+
+---
+diff --git a/tests/cli-tests/run.py b/tests/cli-tests/run.py
+index 0addd6b1aa7..7e1b1591297 100755
+--- a/tests/cli-tests/run.py
++++ b/tests/cli-tests/run.py
+@@ -308,6 +308,7 @@ def _launch_test(self) -> None:
+             stdin = subprocess.DEVNULL
+         cwd = self._scratch_dir
+         env = self._test_environment()
++        env["PWD"] = cwd
+         self._test_process = subprocess.Popen(
+             args=args,
+             stdin=stdin,
+@@ -523,6 +524,7 @@ def _run_script(self, script: str, cwd: str) -> None:
+         env = copy.copy(os.environ)
+         for k, v in self._opts.env.items():
+             env[k] = v
++        env["PWD"] = cwd
+         try:
+             subprocess.run(
+                 args=[script],

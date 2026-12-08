@@ -27,12 +27,14 @@ BUILD_BITS= 64_and_32
 include ../../make-rules/shared-macros.mk
 
 COMPONENT_NAME=		zstd
-COMPONENT_VERSION=	1.5.7
-COMPONENT_BAID=		442337
-COMPONENT_ARCHIVE_HASH= sha256:eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3
+COMPONENT_VERSION=	1.6.0
+COMPONENT_BAID=		471613
+COMPONENT_ARCHIVE_HASH= sha256:2ba599ae2a257976278e7e71e998433a387bfd18aa7b78678229fd5d84f5e9b8
 COMPONENT_LABEL=	v$(COMPONENT_VERSION)
-COMPONENT_PROJECT_URL=	https://github.com/facebook/zstd
+COMPONENT_PROJECT_URL=	https://github.com/meta/zstd
 COMPONENT_ARCHIVE_URL=	$(COMPONENT_PROJECT_URL)/releases/download/$(COMPONENT_LABEL)/$(COMPONENT_ARCHIVE)
+COMPONENT_SIG_URL=	$(COMPONENT_ARCHIVE_URL).sig
+COMPONENT_PUBLIC_KEY_URL= https://raw.githubusercontent.com/meta/zstd/gh-pages/signing-key.asc
 COMPONENT_ANITYA_ID=	12083
 
 BUILD_STYLE = justmake
@@ -49,6 +51,9 @@ COMPONENT_INSTALL_ARGS += prefix=$(USRDIR)
 COMPONENT_INSTALL_ARGS.32 += LIBDIR=$(USRLIBDIR)
 COMPONENT_INSTALL_ARGS.64 += LIBDIR=$(USRLIBDIR64)
 COMPONENT_INSTALL_ARGS += MANDIR=$(USRSHAREMANDIR)
+# 1.6.0 disables legacy formats by default. Retain the shipped v0.5-v0.7
+# decoders in both native libraries and the CLI.
+COMPONENT_INSTALL_ARGS += ZSTD_LEGACY_SUPPORT=5
 
 COMPONENT_BUILD_ARGS   += $(COMPONENT_INSTALL_ARGS)
 
@@ -58,7 +63,13 @@ COMPONENT_POST_INSTALL_ACTION += $(GSED) -i -e 's|-L\$${libdir}||g' \
 
 # Set up arguments for test
 COMPONENT_TEST_MASTER = $(COMPONENT_TEST_RESULTS_DIR)/results-all.master
+# Upstream's top-level check runs only basic CLI tests.  Run its native test
+# suite so the fuzzer, streaming, thread-pool and dictionary regressions run
+# for both library bitnesses as well.
+COMPONENT_TEST_DIR = $(@D)/tests
+COMPONENT_TEST_TARGETS = test
 COMPONENT_TEST_ARGS += CC="$(CC)"
+COMPONENT_TEST_ARGS += ZSTD_LEGACY_SUPPORT=5
 # The test suite rebuilds the zstd executable.  Use the same compiler, bitness,
 # and link-editor hardening environment as the component build.
 COMPONENT_TEST_ENV += $(COMPONENT_BUILD_ENV)
@@ -74,14 +85,19 @@ COMPONENT_PRE_TEST_ACTION += \
 	$(CP) -prL $(SOURCE_DIR)/programs/. \
 	    $(BUILD_DIR)/$(MACH$(BITS))/programs/ ;
 
-# Keep list of tests performed
+# Keep the existing CLI test list. Native unit tests have numbered, sometimes
+# seed-dependent diagnostics. Require the upstream completion marker in the
+# master comparison so an incomplete suite cannot pass on CLI labels alone.
 COMPONENT_TEST_TRANSFORMS += \
   '-n' \
-  '-e "/^test/p" '
+  '-e "/^test *[0-9]/d"' \
+  '-e "/^test/p"' \
+  '-e "/^All tests completed successfully$$/p"'
 
 REQUIRED_PACKAGES += compress/lz4
 REQUIRED_PACKAGES += compress/xz
 REQUIRED_PACKAGES += library/zlib
+REQUIRED_PACKAGES += shell/bash
 REQUIRED_PACKAGES += shell/ksh93
 REQUIRED_PACKAGES += system/library
 REQUIRED_PACKAGES += system/library/libc

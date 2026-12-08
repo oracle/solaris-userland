@@ -9,6 +9,7 @@ test : compress to stdout
 test : compress to named file (-o)
 test : force write, correct order
 test : -c + -o : last one wins
+test : refuse output overwriting input through another spelling
 test : forgotten argument
 test : implied stdout when input is stdin
 test : null-length file roundtrip
@@ -44,6 +45,7 @@ test: Invalid value -- negative number
 test: Invalid value -- zero
 test: max allowed numeric argument of --fast is 4294967295
 test: numeric value overflows 32-bit unsigned int 
+test : directory links are not followed by -r
 test: --rm is disabled when output is stdout
 test: --rm is disabled when multiple inputs are concatenated into a single output
 test: --rm is active with -o when single input
@@ -75,6 +77,7 @@ test: decompress input dir will be ignored if it has '..'
 test : compress multiple files reading them from a file, --filelist=FILE
 test : alternate syntax: --filelist FILE
 test : reading file list from a symlink, --filelist=FILE
+test : file list with CR at the end of lines, --filelist=FILE
 test : compress multiple files reading them from multiple files, --filelist=FILE
 test : decompress multiple files reading them from a file, --filelist=FILE
 test : decompress multiple files reading them from multiple files, --filelist=FILE
@@ -95,9 +98,11 @@ test : hinted streaming compression and decompression
 test : hinted streaming compression with dictionary
 test : multiple file compression with hints and dictionary
 test : incorrect hinted stream sizes
-test : allows and interprets K,KB,KiB,M,MB and MiB suffix
+test : allows and interprets K,KB,KiB,M,MB,MiB,G,GB and GiB suffix
 test one file (tmp1.zst) 
 test multiple files (*.zst) 
 test bad files (*) 
 test --rm and --test combined 
 test : detect truncated compressed file 
+test : detect skippable frame larger than file 
+All tests completed successfully
