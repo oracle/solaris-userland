@@ -1,0 +1,27 @@
+Use the same client inactivity deadline for scheduling a wakeup and
+for closing the client when the scheduler wakes.
+
+Reported through a confidential channel
+
+--- a/scheduler/main.c
++++ b/scheduler/main.c
+@@ -1712,11 +1712,16 @@
+   for (con = (cupsd_client_t *)cupsArrayFirst(Clients);
+        con;
+        con = (cupsd_client_t *)cupsArrayNext(Clients))
+-    if ((httpGetActivity(con->http) + Timeout) < timeout)
+-    {
+-      timeout = httpGetActivity(con->http) + Timeout;
++  {
++    time_t deadline = httpGetActivity(con->http) +
++                      ((con->pipe_pid || con->request) ? TimeoutBusy : Timeout);
++
++    if (deadline < timeout)
++    {
++      timeout = deadline;
+       why     = "timeout a client connection";
+     }
++  }
+ 
+  /*
+   * Write out changes to configuration and state files...
