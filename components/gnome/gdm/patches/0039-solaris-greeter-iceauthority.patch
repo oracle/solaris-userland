@@ -1,0 +1,22 @@
+Solaris uses a preallocated gdm account whose home is the root-owned
+GDM working directory. GNOME Session cannot create ICE authority locks
+in that directory. Give local and XDMCP greeters a private writable
+directory. This patch can be removed when both kinds of greeter start
+with a writable ICE authority location supplied by GDM or the session.
+
+Origin: In-house
+
+--- a/daemon/gdm-launch-environment.c
++++ b/daemon/gdm-launch-environment.c
+@@ -433,6 +433,11 @@
+ 
+         if (launch_environment->x11_authority_file != NULL)
+                 g_hash_table_insert (hash, g_strdup ("XAUTHORITY"), g_strdup (launch_environment->x11_authority_file));
++
++        if (g_strcmp0 (launch_environment->session_mode, GDM_SESSION_MODE) == 0) {
++                g_hash_table_insert (hash, g_strdup ("ICEAUTHORITY"),
++                                     g_strdup (GDM_WORKING_DIR "/greeter-auth/ICEauthority"));
++        }
+ 
+         if (launch_environment->session_mode != NULL) {
+                 g_hash_table_insert (hash, g_strdup ("GNOME_SHELL_SESSION_MODE"), g_strdup (launch_environment->session_mode));
