@@ -26,13 +26,13 @@ BUILD_BITS= 64_and_32
 include ../../make-rules/shared-macros.mk
 
 COMPONENT_NAME=		coreutils
-COMPONENT_VERSION=	9.7
+COMPONENT_VERSION=	9.12
 COMPONENT_ARCHIVE=	$(COMPONENT_SRC).tar.xz
 COMPONENT_ARCHIVE_HASH=	\
-    sha256:e8bb26ad0293f9b5a1fc43fb42ba970e312c66ce92c1b0b16713d7500db251bf
+    sha256:a480198559733e9b3da999e90543ac6f888a2caa544d8d664c5a1f17e528e210
 COMPONENT_BUGDB=	utility/gnu-coreutils
 COMPONENT_ANITYA_ID=	343
-COMPONENT_BAID=		331051
+COMPONENT_BAID=		473494
 
 TEST_TARGET= install $(TEST_64)
 SYSTEM_TEST_TARGET= configure $(SYSTEM_TEST_64)
@@ -48,6 +48,8 @@ CPPFLAGS += -I$(USRINCDIR)/gmp
 CONFIGURE_PREFIX	 =	$(USRGNUDIR)
 CONFIGURE_OPTIONS	+=	--infodir=$(CONFIGURE_INFODIR)
 CONFIGURE_OPTIONS	+=	--without-openssl
+# These commands are optional upstream but are delivered by this package.
+CONFIGURE_OPTIONS	+=	--enable-install-program=kill,uptime
 
 # Acknowledge that 32bit version will build with 32bit time_t type
 CONFIGURE_OPTIONS.32 += --disable-year2038

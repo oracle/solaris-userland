@@ -1,0 +1,58 @@
+https://github.com/coreutils/coreutils/commit/15a2ce691cb62e461528bb6468f46bca4c476c31
+
+Apply the source correction to 9.12; omit the unreleased NEWS entry.
+
+From 15a2ce691cb62e461528bb6468f46bca4c476c31 Mon Sep 17 00:00:00 2001
+From: Collin Funk <collin.funk1@gmail.com>
+Date: Wed, 18 Nov 2026 19:20:22 -0800
+Subject: [PATCH] cat: fix out-of-bounds write with -n and many lines
+
+The equation used to calculate the size of this allocation was incorrect
+since "the beginning", but an extra page was allocated until
+b973d2d44 (maint: simplify memory alignment, 2022-01-27). Therefore, you
+couldn't run into the out-of-bounds write until coreutils-9.1.
+
+* src/cat.c (main): Allocate space for another line number.
+* NEWS: Mention the bug fix.
+---
+ NEWS      |  4 ++++
+ src/cat.c | 12 ++++++++----
+ 2 files changed, 12 insertions(+), 4 deletions(-)
+
+diff --git a/src/cat.c b/src/cat.c
+index 1f342cb48c..af48c85c80 100644
+--- src/cat.c
++++ src/cat.c
+@@ -915,7 +915,7 @@ main (int argc, char **argv)
+                                    page_size, insize + 1);
+ 
+           /* Why are
+-             (OUTSIZE - 1 + INSIZE * 4 + LINE_COUNTER_BUF_LEN)
++             (OUTSIZE - 1 + INSIZE * 4 + LINE_COUNTER_BUF_LEN * 2)
+              bytes allocated for the output buffer?
+ 
+              A test whether output needs to be written is done when the input
+@@ -929,8 +929,12 @@ main (int argc, char **argv)
+              newline, a line number may be written (according to the given
+              options) as the first thing in the output buffer. (Done after the
+              new input is read, but before processing of the input begins.)
+-             A line number requires seldom more than LINE_COUNTER_BUF_LEN
+-             positions.
++
++             If the current buffered input starts with an empty line, its line
++             number, a '$' if -E is in use, and a new line are written, then the
++             number of the subsequent line, and then the (INSIZE - 1) remaining
++             buffered characters.  Therefore, we may have two line numbers
++             pending, each requiring (LINE_COUNTER_BUF_LEN - 1) bytes.
+ 
+              Align the output buffer to a page size boundary, for efficiency
+              on some paging implementations.  */
+@@ -938,7 +942,7 @@ main (int argc, char **argv)
+           idx_t bufsize;
+           if (ckd_mul (&bufsize, insize, 4)
+               || ckd_add (&bufsize, bufsize, outsize)
+-              || ckd_add (&bufsize, bufsize, LINE_COUNTER_BUF_LEN - 1))
++              || ckd_add (&bufsize, bufsize, LINE_COUNTER_BUF_LEN * 2 - 1))
+             xalloc_die ();
+           outbuf = ensure_buf_size (outbuf, &outbuf_alloc,
+                                     page_size, bufsize);

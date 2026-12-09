@@ -1,0 +1,49 @@
+Keep upstream diagnostic assertions in English on Solaris while retaining
+all other categories of the requested locale. Solaris gettext can fall back
+to the LC_MESSAGES catalog when LANGUAGE=C has no catalog of its own.
+
+The Coreutils.pm proposal remains open:
+https://github.com/coreutils/coreutils/pull/478
+
+Silence stderr only for the strace capability probe, whose failure is an
+expected prerequisite skip on systems without Linux strace fault injection.
+The actual tee assertions and diagnostic comparisons are unchanged.
+
+Discussion of the write-eagain.sh change (closed without acceptance):
+https://github.com/coreutils/coreutils/pull/476
+Upstream noted that true does not write and strace invocation errors should
+remain visible.
+
+These test portability changes are Solaris-specific.
+
+--- tests/Coreutils.pm.orig
++++ tests/Coreutils.pm
+@@ -400,6 +400,17 @@
+ 
+           if ($type eq 'ENV')
+             {
++              # Solaris gettext does not always honor LANGUAGE=C when
++              # LC_ALL selects a translated catalog. Preserve the test's
++              # locale categories, but request untranslated diagnostics.
++              if ($^O eq 'solaris' && ($ENV{LANGUAGE} || '') eq 'C'
++                  && $val =~ /\ALC_ALL=([A-Za-z0-9_.@-]+)\z/)
++                {
++                  my $locale = $1;
++                  $val = "LC_ALL= LANG=$locale LC_CTYPE=$locale "
++                    . "LC_COLLATE=$locale LC_NUMERIC=$locale "
++                    . "LC_TIME=$locale LC_MONETARY=$locale LC_MESSAGES=C";
++                }
+               $env_prefix = "$val ";
+               next;
+             }
+--- tests/tee/write-eagain.sh.orig
++++ tests/tee/write-eagain.sh
+@@ -25,7 +25,7 @@
+     -e inject=write:error=EAGAIN:when=1 "$@"
+ }
+ 
+-write_eagain true || skip_ No functional strace found
++write_eagain true 2>/dev/null || skip_ No functional strace found
+ 
+ # In coreutils-9.11 the following test would infinite loop.
+ # Using 'returns_ 0' to avoid tracing impinging on stderr.

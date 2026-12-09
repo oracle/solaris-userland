@@ -1,19 +1,30 @@
 Needed so that GNU 'who -r' correctly prints the run-level.
 See CR #15651288 for more details.
 
-This patch has not been passed upstream yet. It needs to be reworked into
-a format that would be acceptable.
+Use gnulib's terminated run-level string directly, avoiding a redundant copy.
+The related Solaris ut_exit decoding correction was submitted in:
+https://github.com/coreutils/coreutils/pull/479
+Upstream applied that correction separately, without the proposed extra test:
+https://github.com/coreutils/coreutils/commit/e1aad011869ca5a4486ce9df006d31f0728a9386
+It retains upstream's formatted display rather than this use of ut_line.
 
 --- src/who.c
 +++ src/who.c
-@@ -509,8 +509,8 @@ print_runlevel (struct gl_utmp const *ut
-   unsigned char curr = utmp_ent->ut_pid % 256;
- 
-   if (!runlevline)
+@@ -501,13 +501,11 @@
+ static void
+ print_runlevel (STRUCT_UTMP const *utmp_ent)
+ {
+-  static char *runlevline, *comment;
++  static char *comment;
+   unsigned char last = utmp_ent->ut_pid / 256;
+-  unsigned char curr = utmp_ent->ut_pid % 256;
+-
+-  if (!runlevline)
 -    runlevline = xmalloc (strlen (_("run-level")) + 3);
 -  sprintf (runlevline, "%s %c", _("run-level"), curr);
-+    runlevline = xmalloc (sizeof (utmp_ent->ut_line));
-+  sprintf (runlevline, "%s", utmp_ent->ut_line);
++
++  /* read_utmp provides a terminated string with the entry's lifetime.  */
++  char const *runlevline = utmp_ent->ut_line;
  
    if (!comment)
      comment = xmalloc (strlen (_("last=")) + 2);
