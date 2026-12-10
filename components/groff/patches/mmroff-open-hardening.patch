@@ -1,0 +1,15 @@
+Use three argument open so the filename is treated literally.
+
+This will be offered upstream.
+
+--- groff-1.25.0/contrib/mm/mmroff.pl
++++ groff-1.25.0/contrib/mm/mmroff.pl
+@@ -208,7 +208,7 @@
+ sub psbb {
+ 	my ($f) = @_;
+ 
+-	unless (open(IN, $f)) {
++	unless (open(IN, '<', $f)) {
+ 		print STDERR "$progname: warning: cannot open"
+ 			. " PostScript file $f: $!\n";
+ 		return;

@@ -2,8 +2,8 @@ This patch comes from in-house and this is Solaris specific patch.
 neqn, tbl and nroff in groff still need to be installed with g prefix because
 ON provides these wrapper scripts. So man pages for these continue to use g prefix.
 
---- groff-1.23.0/src/preproc/eqn/neqn.1.man
-+++ groff-1.23.0/src/preproc/eqn/neqn.1.man
+--- groff-1.25.0/src/preproc/eqn/neqn.1.man
++++ groff-1.25.0/src/preproc/eqn/neqn.1.man
 @@ -1,6 +1,6 @@
 -.TH @g@neqn @MAN1EXT@ "@MDATE@" "groff @VERSION@"
 +.TH gneqn @MAN1EXT@ "@MDATE@" "groff @VERSION@"
@@ -31,9 +31,9 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  invokes the
  .MR @g@eqn @MAN1EXT@
  command with the
---- groff-1.23.0/contrib/chem/chem.1.man
-+++ groff-1.23.0/contrib/chem/chem.1.man
-@@ -84,7 +84,7 @@ program is a
+--- groff-1.25.0/contrib/chem/chem.1.man
++++ groff-1.25.0/contrib/chem/chem.1.man
+@@ -96,7 +96,7 @@ program is a
  preprocessor like
  .IR @g@eqn ,
  .IR @g@pic ,
@@ -42,9 +42,20 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  etc.
  .
  It generates
---- groff-1.23.0/contrib/hdtbl/groff_hdtbl.7.man
-+++ groff-1.23.0/contrib/hdtbl/groff_hdtbl.7.man
-@@ -209,7 +209,7 @@ On the other hand,
+--- groff-1.25.0/contrib/gdiffmk/gdiffmk.1.man
++++ groff-1.25.0/contrib/gdiffmk/gdiffmk.1.man
+@@ -332,7 +332,7 @@
+ .\" ====================================================================
+ .
+ .MR groff @MAN1EXT@ ,
+-.MR @g@nroff @MAN1EXT@ ,
++.MR gnroff @MAN1EXT@ ,
+ .MR @g@troff @MAN1EXT@ ,
+ .MR roff @MAN7EXT@ ,
+ .MR diff 1
+--- groff-1.25.0/contrib/hdtbl/groff_hdtbl.7.man
++++ groff-1.25.0/contrib/hdtbl/groff_hdtbl.7.man
+@@ -212,7 +212,7 @@ On the other hand,
  table processing with
  .I hdtbl
  is much slower than using the
@@ -53,7 +64,7 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  preprocessor.
  .
  A further advantage is that the HTML-like syntax of
-@@ -1320,7 +1320,7 @@ language and GNU extensions to it.
+@@ -1323,7 +1323,7 @@ language and GNU extensions to it.
  .
  .
  .TP
@@ -62,9 +73,27 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  describes the traditional
  .I roff
  preprocessor for tables.
---- groff-1.23.0/contrib/mm/groff_mm.7.man
-+++ groff-1.23.0/contrib/mm/groff_mm.7.man
-@@ -3705,7 +3705,7 @@ See
+--- groff-1.25.0/contrib/mm/groff_mm.7.man
++++ groff-1.25.0/contrib/mm/groff_mm.7.man
+@@ -3944,7 +3944,7 @@ analogously configure the output of each
+ .TP
+ .B TE
+ End
+-.MR @g@tbl @MAN1EXT@
++.MR gtbl @MAN1EXT@
+ table.
+ .
+ See
+@@ -4027,7 +4027,7 @@ TPoh@argument to \fBOH\fP
+ .TP
+ .BR TS\~ [ H ]
+ Start
+-.MR @g@tbl @MAN1EXT@
++.MR gtbl @MAN1EXT@
+ table.
+ .
+ Argument \[lq]H\[rq] tells
+@@ -4038,7 +4038,7 @@ See
  .BR TE ,
  .BR TH ,
  and
@@ -73,7 +102,7 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  .
  .
  .TP
-@@ -5409,7 +5409,7 @@ You can browse it interactively with \[l
+@@ -6035,7 +6035,7 @@ You can browse it interactively with \[l
  .P
  .MR groff @MAN1EXT@ ,
  .MR @g@troff @MAN1EXT@ ,
@@ -82,9 +111,9 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  .MR @g@pic @MAN1EXT@ ,
  .MR @g@eqn @MAN1EXT@ ,
  .MR @g@refer @MAN1EXT@ ,
---- groff-1.23.0/contrib/mm/mmroff.1.man
-+++ groff-1.23.0/contrib/mm/mmroff.1.man
-@@ -154,7 +154,7 @@ Sweden.
+--- groff-1.25.0/contrib/mm/mmroff.1.man
++++ groff-1.25.0/contrib/mm/mmroff.1.man
+@@ -220,7 +220,7 @@ Sweden.
  .MR groff_mmse @MAN7EXT@ ,
  .MR groff @MAN1EXT@ ,
  .MR @g@troff @MAN1EXT@ ,
@@ -93,9 +122,9 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  .MR @g@pic @MAN1EXT@ ,
  .MR @g@eqn @MAN1EXT@
  .
---- groff-1.23.0/doc/meref.me.in
-+++ groff-1.23.0/doc/meref.me.in
-@@ -1348,7 +1348,7 @@ above and below it.
+--- groff-1.25.0/doc/meref.me.in
++++ groff-1.25.0/doc/meref.me.in
+@@ -1381,7 +1381,7 @@ above and below it.
  .i H
  .DE
  Begin (start)
@@ -104,13 +133,13 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  table.
  Tables are preceded and followed by
  .NR (bs
-@@ -1378,13 +1378,13 @@ calls.
+@@ -1411,13 +1411,13 @@ calls.
  With \(lq\c
  .b ".TS H" \(rq,
  end the
 -.i \%@g@tbl
 +.i \%gtbl
- table header.
+ table heading.
  .TL
  .b .TE
  .DE
@@ -120,7 +149,7 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  table.
  .TL
  .b .PS
-@@ -2258,9 +2258,9 @@ and a square \(sq labels \*G extensions.
+@@ -2302,9 +2302,9 @@ and a square \(sq labels \*G extensions.
  \&.PE	M\(de	end \fI@g@pic\fP picture with position at bottom
  \&.PF	M\(de	end \fI@g@pic\fP picture with position at top
  \&.PS	M\(de	start \fI@g@pic\fP picture
@@ -133,10 +162,10 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  \e\(ha	F\(sc	1/12 em unbreakable hair space
  \e_	F\(sc	underrule
  \e\(ga	F\(sc	grave accent
---- groff-1.23.0/man/groff_char.7.man
-+++ groff-1.23.0/man/groff_char.7.man
-@@ -520,7 +520,7 @@ lines;
- see subsection \[lq]Rules and lines\[rq] below.
+--- groff-1.25.0/man/groff_char.7.man
++++ groff-1.25.0/man/groff_char.7.man
+@@ -502,7 +502,7 @@ escape sequences.
+ Also see subsection \[lq]Rules and lines\[rq] below.
  .
  Preprocessors like
 -.MR @g@tbl @MAN1EXT@
@@ -144,7 +173,7 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  and
  .MR @g@pic @MAN1EXT@
  draw boxes and will produce the best possible output for the device,
-@@ -2177,7 +2177,7 @@ and
+@@ -2197,7 +2197,7 @@ and
  Bernd Warken
  .ME ,
  revised to use
@@ -153,9 +182,9 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  by
  .MT esr@\:thyrsus\:.com
  Eric S.\& Raymond
---- groff-1.23.0/man/groff_diff.7.man
-+++ groff-1.23.0/man/groff_diff.7.man
-@@ -903,7 +903,7 @@ uses this mechanism to create images of
+--- groff-1.25.0/man/groff_diff.7.man
++++ groff-1.25.0/man/groff_diff.7.man
+@@ -1425,7 +1425,7 @@ uses this mechanism to create images of
  .IR @g@pic ,
  .IR @g@eqn ,
  and
@@ -164,10 +193,10 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  .
  At startup,
  .I @g@troff
---- groff-1.23.0/man/groff_tmac.5.man
-+++ groff-1.23.0/man/groff_tmac.5.man
-@@ -509,7 +509,7 @@ which can be useful if the contents of t
- macro calls or string interpolations.
+--- groff-1.25.0/man/groff_tmac.5.man
++++ groff-1.25.0/man/groff_tmac.5.man
+@@ -595,7 +595,7 @@ which can be useful if the table's row a
+ must be determined dynamically.
  .
  Compare to
 -.MR @g@tbl @MAN1EXT@ .
@@ -175,18 +204,18 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  .
  It works only with the
  .B ps
---- groff-1.23.0/man/roff.7.man
-+++ groff-1.23.0/man/roff.7.man
-@@ -374,7 +374,7 @@ The formatter provides facilities for so
+--- groff-1.25.0/man/roff.7.man
++++ groff-1.25.0/man/roff.7.man
+@@ -442,7 +442,7 @@ The formatter provides facilities for so
  there are many details to track
  when using the \[lq]tab\[rq] and \[lq]field\[rq] low-level features,
  so most users turn to the
 -.MR @g@tbl @MAN1EXT@
 +.MR gtbl @MAN1EXT@
  preprocessor to lay out tables.
- .\" END Keep roughly parallel with groff.texi nodes "Text" through "Tab
- .\" Stops".
-@@ -1560,7 +1560,7 @@ Each program interprets input in a langu
+ .\" END Keep roughly parallel with groff.texi nodes "Text" through "Tabs
+ .\" and Leaders".
+@@ -1677,7 +1677,7 @@ Each program interprets input in a langu
  others;
  some are purely descriptive,
  as with
@@ -195,7 +224,7 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  and
  .I roff
  output,
-@@ -1649,7 +1649,7 @@ including
+@@ -1768,7 +1768,7 @@ including
  .IR @g@eqn ,
  .IR @g@grn ,
  .IR @g@pic ,
@@ -204,9 +233,9 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  .IR @g@refer ,
  and
  .IR @g@soelim .
---- groff-1.23.0/src/devices/grohtml/grohtml.1.man
-+++ groff-1.23.0/src/devices/grohtml/grohtml.1.man
-@@ -290,7 +290,7 @@ See
+--- groff-1.25.0/src/devices/grohtml/grohtml.1.man
++++ groff-1.25.0/src/devices/grohtml/grohtml.1.man
+@@ -359,7 +359,7 @@ See
  generates an image whenever an
  .I @g@eqn
  equation,
@@ -215,28 +244,31 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  table,
  or
  .I @g@pic
---- groff-1.23.0/src/preproc/grn/grn.1.man
-+++ groff-1.23.0/src/preproc/grn/grn.1.man
-@@ -471,14 +471,14 @@ When using
+--- groff-1.25.0/src/devices/grotty/grotty.1.man
++++ groff-1.25.0/src/devices/grotty/grotty.1.man
+@@ -740,7 +740,7 @@
+ .I grotty.
+ .
+ See
+-.MR @g@nroff @MAN1EXT@ .
++.MR gnroff @MAN1EXT@ .
+ .
+ .
+ .\" ====================================================================
+--- groff-1.25.0/src/preproc/grn/grn.1.man
++++ groff-1.25.0/src/preproc/grn/grn.1.man
+@@ -482,7 +482,7 @@ When using
  .I @g@grn
  along with other preprocessors,
- it is best to run
+ run
 -.MR @g@tbl @MAN1EXT@
 +.MR gtbl @MAN1EXT@
  before
  .IR @g@grn ,
  .MR @g@pic @MAN1EXT@ ,
- and/or
- .I ideal \" no GNU version yet
- to avoid overworking
--.IR @g@tbl .
-+.IR gtbl .
- .
- .MR @g@eqn @MAN1EXT@
- should always be run last.
---- groff-1.23.0/src/preproc/soelim/soelim.1.man
-+++ groff-1.23.0/src/preproc/soelim/soelim.1.man
-@@ -219,7 +219,7 @@ source request requires a preprocessor s
+--- groff-1.25.0/src/preproc/soelim/soelim.1.man
++++ groff-1.25.0/src/preproc/soelim/soelim.1.man
+@@ -245,7 +245,7 @@ source request requires a preprocessor s
  .MR @g@pic @MAN1EXT@ ,
  .MR @g@refer @MAN1EXT@ ,
  or
@@ -245,8 +277,8 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  .
  The usual processing sequence of
  .MR groff @MAN1EXT@
---- groff-1.23.0/src/preproc/tbl/tbl.1.man
-+++ groff-1.23.0/src/preproc/tbl/tbl.1.man
+--- groff-1.25.0/src/preproc/tbl/tbl.1.man
++++ groff-1.25.0/src/preproc/tbl/tbl.1.man
 @@ -1,7 +1,7 @@
  '\" t
 -.TH @g@tbl @MAN1EXT@ "@MDATE@" "groff @VERSION@"
@@ -257,7 +289,7 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  .I groff
  documents
  .
-@@ -52,21 +52,21 @@ documents
+@@ -53,24 +53,24 @@ documents
  .SH Synopsis
  .\" ====================================================================
  .
@@ -268,22 +300,25 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  .YS
  .
  .
+ .P
 -.SY @g@tbl
 +.SY gtbl
  .B \-\-help
  .YS
  .
  .
+ .P
 -.SY @g@tbl
 +.SY gtbl
  .B \-v
+ .YS
  .
 -.SY @g@tbl
 +.SY gtbl
- .B \-\-version
+ .B \%\-\-version
  .YS
  .
-@@ -81,7 +81,7 @@ is part of the
+@@ -85,7 +85,7 @@ is part of the
  .MR groff @MAN1EXT@
  document formatting system.
  .
@@ -292,7 +327,7 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  is a
  .MR @g@troff @MAN1EXT@
  preprocessor that translates descriptions of tables embedded in
-@@ -114,7 +114,7 @@ implementing any GNU extensions employed
+@@ -120,7 +120,7 @@ implementing any GNU extensions employed
  must be used.
  .
  Normally,
@@ -301,7 +336,7 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  is not executed directly by the user,
  but invoked by specifying the
  .B \-t
-@@ -128,7 +128,7 @@ or if
+@@ -134,7 +134,7 @@ or if
  .I file
  is
  .RB \[lq] \- \[rq],
@@ -310,52 +345,34 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  reads the standard input stream.
  .
  .
-@@ -136,7 +136,7 @@ reads the standard input stream.
+@@ -142,7 +142,7 @@ reads the standard input stream.
  .SS Overview
  .\" ====================================================================
  .
 -.I @g@tbl
 +.I gtbl
- expects to find table descriptions between input lines that begin with
- .B .TS
- (table start)
-@@ -166,7 +166,7 @@ pages
- (Experienced
- .I roff
- users should observe that
--.I @g@tbl
-+.I gtbl
- is not a
- .I roff
- language interpreter:
-@@ -175,7 +175,7 @@ and no spaces or tabs are permitted betw
- the macro name.
- .
- These
--.I @g@tbl
-+.I gtbl
- input tokens remain as-is in the output,
- where they become ordinary macro calls.
- .
-@@ -186,7 +186,7 @@ and
- .B TE
- macros to handle issues of table placement on the page.
- .
--.I @g@tbl
-+.I gtbl
- produces
- .I groff
- code to define these macros as empty if their definitions do not exist
-@@ -333,7 +333,7 @@ applies to a table that exceeds the avai
- column separation is reduced as far as necessary
+ expects to find a
+ .I "table region"
+ between input lines that begin with
+@@ -262,7 +262,7 @@ applies to a table that exceeds the avai
+ reduces indentation as far as necessary
  (even to zero).
  .
 -.I @g@tbl
 +.I gtbl
  produces
- .I groff
+ .I @g@troff
+ input that issues a diagnostic if such reduction occurs.
+@@ -329,7 +329,7 @@ applies to a table that exceeds the avai
+ reduces column separation as far as necessary
+ (even to zero).
+ .
+-.I @g@tbl
++.I gtbl
+ produces
+ .I @g@troff
  input that issues a diagnostic if such compression occurs.
-@@ -365,7 +365,7 @@ Don't use
+@@ -361,7 +361,7 @@ Don't use
  diversions to manage page breaks.
  .
  Normally,
@@ -364,25 +381,28 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  employs them to avoid breaking a page within a table row.
  .
  This usage can sometimes interact badly with macro packages' own use of
-@@ -565,7 +565,7 @@ Left-align entry within the column.
+@@ -565,17 +565,17 @@ Left-align entry within the column.
  .BR N ,\~ n
  Numerically align entry in the column.
  .
 -.I @g@tbl
 +.I gtbl
- aligns columns of numbers vertically at the units place.
+ aligns columns of decimal numbers vertically at the units place.
  .
  If multiple decimal separators are adjacent to a digit,
-@@ -574,7 +574,7 @@ it uses the rightmost one for vertical a
+ it uses the rightmost one for vertical alignment.
+ .
  If there is no decimal separator,
- the rightmost digit is used for vertical alignment;
- otherwise,
+-.I @g@tbl
++.I gtbl
+ uses the rightmost digit for vertical alignment;
+ if no digits are present,
 -.I @g@tbl
 +.I gtbl
  centers the entry within the column.
  .
  The
-@@ -595,7 +595,7 @@ entries share a column with
+@@ -597,7 +597,7 @@ entries share a column with
  .B L
  or
  .BR R \~entries,
@@ -391,34 +411,41 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  centers the widest
  .BR N \~entry
  with respect to the widest
-@@ -620,7 +620,7 @@ separator.
- Use the
+@@ -617,13 +617,13 @@ within
+ .BR N -classified
+ columns
+ can conflict with
+-.IR @g@tbl 's
++.IR gtbl 's
+ use of them for alignment.
+ .
+ Specify the
  .B \%delim
  region option to make
 -.I @g@tbl
 +.I gtbl
  ignore the data within
  .I eqn
- delimiters for that purpose.
-@@ -647,7 +647,7 @@ Replace table entry with a horizontal ru
+ delimiters.
+@@ -648,7 +648,7 @@ Span entry in the same column from the p
+ .BR _ ,\~ \-
+ Replace table entry with a horizontal rule.
  .
- An empty table entry is expected to correspond to this classifier;
- if data are found there,
 -.I @g@tbl
 +.I gtbl
- issues a diagnostic message.
- .
- .
-@@ -657,7 +657,7 @@ Replace table entry with a double horizo
- .
- An empty table entry is expected to correspond to this classifier;
+ expects an empty table entry to correspond to this classifier;
  if data are found there,
+ it issues a diagnostic message.
+@@ -666,7 +666,7 @@ and expects no corresponding data.
+ .B =
+ Replace table entry with a double horizontal rule.
+ .
 -.I @g@tbl
 +.I gtbl
- issues a diagnostic message.
- .
- .
-@@ -681,7 +681,7 @@ in boxed tables.
+ expects an empty table entry to correspond to this classifier;
+ if data are found there,
+ it issues a diagnostic message.
+@@ -700,7 +700,7 @@ in boxed tables.
  .
  .P
  To change the table format within a
@@ -427,7 +454,16 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  region,
  use the
  .B .T&
-@@ -983,7 +983,7 @@ A negative separation cannot be specifie
+@@ -730,7 +730,7 @@ columnar alignment.
+ Spanning horizontally in the first column or vertically on the first row
+ is an error.
+ .
+-.I @g@tbl
++.I gtbl
+ does not support non-rectangular span areas.
+ .
+ .
+@@ -1009,7 +1009,7 @@ A negative separation cannot be specifie
  .
  A separation amount after the last column in a row is nonsensical and
  provokes a diagnostic from
@@ -436,25 +472,92 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  .
  .
  .\" ====================================================================
-@@ -1038,7 +1038,7 @@ hyphenated,
+@@ -1035,10 +1035,10 @@ region option above.
+ Excess entries in a row of table data
+ (those that have no corresponding column descriptor,
+ not even an implicit one arising from rectangularization of the table),
+-.I @g@tbl
++.I gtbl
+ discards with a diagnostic message.
+ .
+-.I @g@tbl
++.I gtbl
+ passes
+ .I roff
+ control lines through unaltered to its output.
+@@ -1066,7 +1066,7 @@ hyphenated,
  adjusted,
- or populated with additional inter-sentence space.
+ or populated with supplemental inter-sentence space.
  .
 -.I @g@tbl
 +.I gtbl
  instructs the formatter to measure each table entry as it occurs in the
  input,
  updating the width required by its corresponding column.
-@@ -1200,7 +1200,7 @@ it can be placed within a
+@@ -1091,7 +1091,7 @@ do not persist between entries.
  .
  .
  .P
 -.I @g@tbl
 +.I gtbl
- interprets a table entry beginning with
+ interprets several forms of table entry specially.
+ .
+ .
+@@ -1100,7 +1100,7 @@ If a table row contains only an undersco
+ .RB ( _
+ or
+ .BR = ),
+-.I @g@tbl
++.I gtbl
+ draws a a single or double horizontal rule (line),
+ respectively,
+ across the table at that point.
+@@ -1112,7 +1112,7 @@ If a table entry contains only
+ or
+ .B =
+ on an otherwise populated row,
+-.I @g@tbl
++.I gtbl
+ populates its cell with a single or double horizontal rule,
+ respectively,
+ that joins its
+@@ -1125,7 +1125,7 @@ If a table entry contains only
+ or
+ .B \[rs]=
+ on an otherwise populated row,
+-.I @g@tbl
++.I gtbl
+ populates its cell with a single or double horizontal rule,
+ respectively,
+ that does
+@@ -1144,7 +1144,7 @@ any
+ ordinary,
+ special,
+ or indexed character,
+-.I @g@tbl
++.I gtbl
+ populates its cell with enough repetitions of the glyph corresponding
+ .RI to\~ x
+ to fill the column
+@@ -1232,7 +1232,7 @@ it can be placed within a
+ .
+ .
+ .P
+-.I @g@tbl
++.I gtbl
+ interprets a table entry of
  .RB \[lq] T{ \[rq]
- at the end of an input line not as table data,
-@@ -1325,13 +1325,13 @@ Avoid using these names for any other pu
+ at the end of an input line specially,
+@@ -1322,7 +1322,7 @@ you can also control a text block's widt
+ request in it prior to any text to be formatted.
+ .
+ Because
+-.I @g@tbl
++.I gtbl
+ uses a diversion to format the text block,
+ its height and width are subsequently available
+ in the
+@@ -1368,13 +1368,13 @@ Avoid using these names for any other pu
  .
  .
  .P
@@ -470,25 +573,25 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  itself arranges for the output to include a call of this macro at the
  end of such a table,
  it can also be used by macro packages to create boxes for multi-page
-@@ -1362,7 +1362,7 @@ should not use any such identifiers.
- .SS "Interaction with \f[I]@g@eqn\f[]"
+@@ -1406,7 +1406,7 @@ should not use any such identifiers.
  .\" ====================================================================
  .
+ Process a document with
 -.I @g@tbl
 +.I gtbl
- should always be called before
+ before
  .MR @g@eqn @MAN1EXT@ .
  .
-@@ -1381,7 +1381,7 @@ set up delimiters in your
+@@ -1425,7 +1425,7 @@ set up delimiters in your
  input and use the
  .B \%delim
  region option so that
 -.I @g@tbl
 +.I gtbl
- will recognize them.
+ can recognize them.
  .
  .
-@@ -1434,7 +1434,7 @@ You can embed a table region inside a ma
+@@ -1480,7 +1480,7 @@ You can embed a table region inside a ma
  .
  However,
  since
@@ -497,7 +600,7 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  writes its own macro definitions at the beginning of each table region,
  it is necessary to call end macros instead of ending macro definitions
  with
-@@ -1448,9 +1448,9 @@ the escape character must be disabled. \
+@@ -1494,9 +1494,9 @@ the escape character must be disabled. \
  .
  .P
  Not all
@@ -509,7 +612,7 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  is a
  .I roff
  preprocessor:
-@@ -1462,7 +1462,7 @@ For example,
+@@ -1508,7 +1508,7 @@ For example,
  vertically aligning decimal separators fails if the numbers containing
  them occur as macro or string parameters;
  the alignment is performed by
@@ -518,7 +621,7 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  itself,
  which sees only
  .BR \[rs]$1 ,
-@@ -1477,7 +1477,7 @@ interpolates a macro or string definitio
+@@ -1523,7 +1523,7 @@ interpolates a macro or string definitio
  .\" XXX: The following is a general caveat about preprocessors; move it.
  .P
  Using
@@ -527,7 +630,7 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  macros within conditional input
  (that is,
  contingent upon an
-@@ -1489,14 +1489,14 @@ or
+@@ -1535,14 +1535,14 @@ or
  request)
  can result in misleading line numbers in subsequent diagnostics.
  .
@@ -544,16 +647,16 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  injects to restore the source line number cannot take effect.
  .
  Consider copying the input line counter register
-@@ -1916,7 +1916,7 @@ n|n\f[B]\[tmu]\f[]n|difference
+@@ -1585,7 +1585,7 @@ as a leader character.
+ .SH "Exit status"
+ .\" ====================================================================
  .
- .P
- Some
 -.I @g@tbl
 +.I gtbl
- features cannot be illustrated in the limited environment of a portable
- man page.
- .
-@@ -1928,7 +1928,7 @@ man page.
+ exits with
+ .RB status\~ 0
+ on successful operation,
+@@ -2027,7 +2027,7 @@ n|n\f[B]\[tmu]\f[]n|difference
  .\".I groff
  .\"macro definition.
  .\".
@@ -562,9 +665,18 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  .\"however,
  .\"cannot know what will result from any macro argument interpolations,
  .\"so we might confine such interpolations to one column of the table and
---- groff-1.23.0/src/utils/grog/grog.1.man
-+++ groff-1.23.0/src/utils/grog/grog.1.man
-@@ -392,7 +392,7 @@ In the foregoing example,
+@@ -2083,7 +2083,7 @@ be sure to change both occurrences of \[
+ .
+ .P
+ Some
+-.I @g@tbl
++.I gtbl
+ features cannot be illustrated in the limited environment of a portable
+ man page.
+ .
+--- groff-1.25.0/src/utils/grog/grog.1.man
++++ groff-1.25.0/src/utils/grog/grog.1.man
+@@ -371,7 +371,7 @@ In the foregoing example,
  we see that this procedure enabled
  .I grog
  to detect
@@ -573,27 +685,27 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  macros,
  so we would add
  .B \-s
---- groff-1.23.0/tmac/groff_man.7.man.in
-+++ groff-1.23.0/tmac/groff_man.7.man.in
-@@ -2173,7 +2173,7 @@ check,
+--- groff-1.25.0/tmac/groff_man.7.man.in
++++ groff-1.25.0/tmac/groff_man.7.man.in
+@@ -2462,7 +2462,7 @@ check,
  or which is developed in the future.
  .
- The table preprocessor
+ Consider the table preprocessor
 -.MR @g@tbl @MAN1EXT@
 +.MR gtbl @MAN1EXT@
- can likely meet your needs.
+ instead.
  _endif()dnl
  .
-@@ -3048,7 +3048,7 @@ to be lost.
+@@ -3580,7 +3580,7 @@ to be lost.
  If you feel tempted to change the tab stops such that calling this macro
- later is desirable to restore them,
- you should probably be composing a table using
+ later to restore them is desirable,
+ consider composing a table using
 -.MR @g@tbl @MAN1EXT@
 +.MR gtbl @MAN1EXT@
  instead.
  .
  .
-@@ -4248,7 +4248,7 @@ _endif()dnl
+@@ -5296,7 +5296,7 @@ _endif()dnl
  .SH "See also"
  .\" ====================================================================
  .
@@ -602,9 +714,9 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  .MR @g@eqn @MAN1EXT@ ,
  and
  .MR @g@refer @MAN1EXT@
---- groff-1.23.0/tmac/groff_me.7.man
-+++ groff-1.23.0/tmac/groff_me.7.man
-@@ -295,9 +295,9 @@ IS	start \fIideal\fP picture
+--- groff-1.25.0/tmac/groff_me.7.man
++++ groff-1.25.0/tmac/groff_me.7.man
+@@ -299,9 +299,9 @@ IS	start \fIideal\fP picture
  PE	end \fI@g@pic\fP picture with drawing position at bottom
  PF	end \fI@g@pic\fP picture with drawing position at top
  PS	start \fI@g@pic\fP picture
@@ -617,7 +729,7 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  b	embolden argument
  ba	set base indentation
  bc	begin new column
-@@ -580,7 +580,7 @@ see
+@@ -591,7 +591,7 @@ see
  .MR @g@pic @MAN1EXT@ ,
  .MR @g@refer @MAN1EXT@ ,
  and
@@ -626,9 +738,9 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  .
  .
  .P
---- groff-1.23.0/tmac/groff_ms.7.man
-+++ groff-1.23.0/tmac/groff_ms.7.man
-@@ -93,7 +93,7 @@ and multi-column page layouts.
+--- groff-1.25.0/tmac/groff_ms.7.man
++++ groff-1.25.0/tmac/groff_ms.7.man
+@@ -97,7 +97,7 @@ and support for PDF features when using
  .
  .I ms
  supports the
@@ -637,16 +749,16 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  .MR @g@eqn @MAN1EXT@ ,
  .MR @g@pic @MAN1EXT@ ,
  and
-@@ -1473,7 +1473,7 @@ Changes to either register take effect a
- The
+@@ -1549,7 +1549,7 @@ Changes to either register take effect a
+ .
  .I ms
- package is often used with the
+ often sees use with the
 -.IR @g@tbl ,
 +.IR gtbl ,
  .IR @g@pic ,
  .IR @g@eqn ,
  and
-@@ -1486,7 +1486,7 @@ distance is also applied to regions of t
+@@ -1563,7 +1563,7 @@ distance to regions of the document prep
  .IR @g@eqn ,
  .IR @g@pic ,
  and
@@ -655,7 +767,7 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  .
  Mark text meant for preprocessors by enclosing it in pairs of tokens as
  follows,
-@@ -1515,7 +1515,7 @@ calling the
+@@ -1596,7 +1596,7 @@ calling the
  .B TH
  macro marks the end of such rows.
  .
@@ -664,7 +776,7 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  provides a comprehensive reference to the preprocessor and offers
  examples of its use.
  .
-@@ -2888,7 +2888,7 @@ You can browse it interactively with \[l
+@@ -3150,7 +3150,7 @@ You can browse it interactively with \[l
  .PP
  .MR groff @MAN1EXT@ ,
  .MR @g@troff @MAN1EXT@ ,
@@ -673,19 +785,19 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  .MR @g@pic @MAN1EXT@ ,
  .MR @g@eqn @MAN1EXT@ ,
  .MR @g@refer @MAN1EXT@
---- groff-1.23.0/tmac/groff_www.7.man
-+++ groff-1.23.0/tmac/groff_www.7.man
-@@ -697,7 +697,7 @@ for details of how to switch this off or
+--- groff-1.25.0/tmac/groff_www.7.man
++++ groff-1.25.0/tmac/groff_www.7.man
+@@ -535,7 +535,7 @@ and/or
  .SH "Limitations of \f[I]grohtml\f[]"
  .\" ====================================================================
  .
 -.MR @g@tbl @MAN1EXT@
 +.MR gtbl @MAN1EXT@
  tables are rendered as PNG images.
- .
- Paul DuBois's approach with
---- groff-1.23.0/src/roff/nroff/nroff.1.man
-+++ groff-1.23.0/src/roff/nroff/nroff.1.man
+ .\"
+ .\" Paul DuBois's approach with
+--- groff-1.25.0/src/roff/nroff/nroff.1.man
++++ groff-1.25.0/src/roff/nroff/nroff.1.man
 @@ -1,6 +1,6 @@
 -.TH @g@nroff @MAN1EXT@ "@MDATE@" "groff @VERSION@"
 +.TH gnroff @MAN1EXT@ "@MDATE@" "groff @VERSION@"
@@ -693,37 +805,40 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
 -@g@nroff \- format documents with
 +gnroff \- format documents with
  .I groff
- for TTY (terminal) devices
+ for terminal (\[lq]TTY\[rq]) devices
  .
-@@ -51,7 +51,7 @@ for TTY (terminal) devices
+@@ -52,7 +52,7 @@ for terminal (\[lq]TTY\[rq]) devices
  .SH Synopsis
  .\" ====================================================================
  .
 -.SY @g@nroff
 +.SY gnroff
- .RB [ \-bcCEhikpRStUVz ]
+ .RB [ \-abcCEhikpRStUVzZ ]
  .RB [ \-d\~\c
  .IR ctext ]
-@@ -85,15 +85,15 @@ for TTY (terminal) devices
- .YS
+@@ -91,18 +91,18 @@ for terminal (\[lq]TTY\[rq]) devices
  .
  .
+ .P
 -.SY @g@nroff
 +.SY gnroff
  .B \-\-help
  .YS
  .
  .
+ .P
 -.SY @g@nroff
 +.SY gnroff
  .B \-v
+ .RI [ other-nroff-option \~.\|.\|.]
+ .YS
  .
 -.SY @g@nroff
 +.SY gnroff
- .B \-\-version
+ .B \%\-\-version
+ .RI [ other-nroff-option \~.\|.\|.]
  .YS
- .
-@@ -102,7 +102,7 @@ for TTY (terminal) devices
+@@ -112,7 +112,7 @@ for terminal (\[lq]TTY\[rq]) devices
  .SH Description
  .\" ====================================================================
  .
@@ -732,7 +847,7 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  formats documents written in the
  .MR groff @MAN7EXT@
  language for typewriter-like devices such as terminal emulators.
-@@ -114,7 +114,7 @@ emulates the AT&T
+@@ -124,7 +124,7 @@ emulates the AT&T
  command using
  .MR groff @MAN1EXT@ .
  .
@@ -741,7 +856,7 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  generates output via
  .MR grotty @MAN1EXT@ ,
  .IR groff 's
-@@ -139,7 +139,7 @@ environment variable nor the
+@@ -148,7 +148,7 @@ environment variable nor the
  command-line option
  (which overrides the environment variable)
  specifies a (valid) device,
@@ -750,7 +865,16 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  consults the locale to select an appropriate output device.
  .
  It first tries the
-@@ -211,7 +211,7 @@ are documented in
+@@ -158,7 +158,7 @@ then checks several locale-related envir
+ see section \[lq]Environment\[rq] below.
+ .
+ If all of the foregoing fail,
+-.I @g@nroff
++.I gnroff
+ assumes
+ .RB \[lq] "\-T ascii" \[rq].
+ .
+@@ -225,7 +225,7 @@ and
  .
  .B \-V
  causes
@@ -759,36 +883,36 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  to display the constructed
  .I groff
  command on the standard output stream,
-@@ -221,7 +221,7 @@ but does not execute it.
+@@ -235,7 +235,7 @@ but does not execute it.
  and
- .B \-\-version
+ .B \%\-\-version
  show version information about
 -.I @g@nroff
 +.I gnroff
  and the programs it runs,
  while
  .B \-\-help
-@@ -233,7 +233,7 @@ all exit afterward.
+@@ -247,7 +247,7 @@ all exit afterward.
  .SH "Exit status"
  .\" ====================================================================
  .
 -.I @g@nroff
 +.I gnroff
- exits with error
+ exits with
  .RB status\~ 2
  if there was a problem parsing its arguments,
---- groff-1.23.0/tmac/groff_mdoc.7.man
-+++ groff-1.23.0/tmac/groff_mdoc.7.man
-@@ -2928,7 +2928,7 @@ and
+--- groff-1.25.0/tmac/groff_mdoc.7.man
++++ groff-1.25.0/tmac/groff_mdoc.7.man
+@@ -2982,7 +2982,7 @@ and
  modes.
  .
- If formatted with
+ When formatting with
 -.Xr @g@nroff @MAN1EXT@ ,
 +.Xr gnroff @MAN1EXT@ ,
- a quoted literal is always quoted.
+ .Xr mdoc
+ quotes the arguments.
  .
- If formatted with
-@@ -3814,7 +3814,7 @@ command-line arguments
+@@ -3866,7 +3866,7 @@ command-line arguments
  (see
  .Sx What's in a Name ) ,
  the keep prevents
@@ -797,7 +921,7 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  from placing the flag and the argument on separate lines.
  .
  .
-@@ -4486,7 +4486,7 @@ was produced by:
+@@ -4540,7 +4540,7 @@ was produced by:
  Don't abuse this list type!
  .
  For more complicated cases it might be far better and easier to use
@@ -806,7 +930,7 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  the table preprocessor.
  .El
  .
-@@ -4584,7 +4584,7 @@ and
+@@ -4638,7 +4638,7 @@ and
  respectively
  of the current font
  (for
@@ -815,7 +939,7 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  output,
  both scaling indicators give the same values).
  .
-@@ -5358,7 +5358,7 @@ this functionality may return in the nex
+@@ -5484,7 +5484,7 @@ this functionality may return in a futur
  .\" justified margins, but may break in between an argument and its
  .\" declaration.
  .\" In
@@ -824,9 +948,9 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  .\" the right margin is normally ragged and the problem is not as
  .\" severe.
  .
---- groff-1.23.0/man/groff_out.5.man
-+++ groff-1.23.0/man/groff_out.5.man
-@@ -1377,7 +1377,7 @@ is\~0, stop underlining of spaces.
+--- groff-1.25.0/man/groff_out.5.man
++++ groff-1.25.0/man/groff_out.5.man
+@@ -1422,7 +1422,7 @@ is\~0, stop underlining of spaces.
  This is needed for the
  .B cu
  request in
@@ -834,10 +958,10 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
 +.B gnroff
  mode and is ignored otherwise.
  .
- This command is a
---- groff-1.23.0/src/roff/groff/groff.1.man
-+++ groff-1.23.0/src/roff/groff/groff.1.man
-@@ -442,7 +442,7 @@ safer mode is enabled by default.
+ This command is a GNU extension.
+--- groff-1.25.0/src/roff/groff/groff.1.man
++++ groff-1.25.0/src/roff/groff/groff.1.man
+@@ -459,7 +459,7 @@ and
  .TP
  .B \-t
  Run
@@ -846,7 +970,7 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  preprocessor.
  .
  .
-@@ -1001,7 +1001,7 @@ to format their output.
+@@ -1065,7 +1065,7 @@ to format their output.
  .TS
  tab($);
  Li Lx.
@@ -855,7 +979,7 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  @g@eqn$typesets mathematics;
  @g@pic$draws diagrams;
  @g@refer$processes bibliographic references;
-@@ -1090,7 +1090,7 @@ grap^.G1^.G2
+@@ -1154,7 +1154,7 @@ grap^.G1^.G2
  ^^.PF
  ^^.PY
  @g@refer^.R1^.R2
@@ -864,7 +988,7 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  _
  glilypond^.lilypond start^.lilypond stop
  gperl^.Perl start^.Perl stop
-@@ -1306,7 +1306,7 @@ for the older system.
+@@ -1380,7 +1380,7 @@ for the older system.
  .
  .P
  A shell script,
@@ -873,7 +997,7 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  emulates the behavior of AT&T
  .IR nroff . \" AT&T
  .
-@@ -1924,7 +1924,7 @@ see section \[lq]Limitations\[rq] below.
+@@ -2022,7 +2022,7 @@ see section \[lq]Limitations\[rq] below.
  To process a
  .I roff
  input file using the preprocessors
@@ -882,7 +1006,7 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  and
  .I @g@pic
  and the
-@@ -1939,7 +1939,7 @@ a pipeline.
+@@ -2037,7 +2037,7 @@ a pipeline.
  .
  .IP
  .EX
@@ -891,7 +1015,7 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  .EE
  .
  .
-@@ -2288,7 +2288,7 @@ and further reading:
+@@ -2389,7 +2389,7 @@ and further reading:
  Preprocessors:
  .MR @g@chem @MAN1EXT@ , \" #1
  .MR @g@eqn @MAN1EXT@ , \" #34
@@ -900,7 +1024,7 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  .MR glilypond @MAN1EXT@ , \" #4
  .MR @g@grn @MAN1EXT@ , \" #36
  .MR preconv @MAN1EXT@ , \" #38
-@@ -2297,7 +2297,7 @@ Preprocessors:
+@@ -2398,7 +2398,7 @@ Preprocessors:
  .MR gpinyin @MAN1EXT@ , \" #6
  .MR @g@refer @MAN1EXT@ , \" #39
  .MR @g@soelim @MAN1EXT@ , \" #40
@@ -909,12 +1033,151 @@ ON provides these wrapper scripts. So man pages for these continue to use g pref
  .
  .
  .TP
-@@ -2349,7 +2349,7 @@ Formatter program:
+@@ -2448,7 +2448,7 @@ Formatter program:
  .TP
  Formatter wrappers:
  .\".MR groff @MAN1EXT@ , \" 42 -- this page
 -.MR @g@nroff @MAN1EXT@ , \" #44
 +.MR gnroff @MAN1EXT@ , \" #44
- .MR pdfroff @MAN1EXT@ \" #14
- .
- .
+ .MR mmroff @MAN1EXT@ , \" #12
+ .MR pdfmom @MAN1EXT@ \" #30
+ .\" MR pdfroff @MAN1EXT@ \" formerly #14
+--- groff-1.25.0/doc/groff.texi.in
++++ groff-1.25.0/doc/groff.texi.in
+@@ -761,7 +761,7 @@
+ 
+ @code{groff}
+ provides preprocessors for laying out tables
+-(@command{@g@tbl}),
++(@command{gtbl}),
+ typesetting equations
+ (@command{@g@eqn}),
+ drawing diagrams
+@@ -1046,7 +1046,7 @@
+ @pindex @g@eqn
+ @pindex @g@grn
+ @pindex @g@rap
+-@pindex @g@tbl
++@pindex gtbl
+ @pindex @g@chem
+ @pindex @g@refer
+ @pindex @g@soelim
+@@ -1058,7 +1058,7 @@
+ can preprocess input with any of
+ @code{@g@pic},
+ @code{@g@eqn},
+-@code{@g@tbl},
++@code{gtbl},
+ @code{@g@grn},
+ @code{grap},
+ @code{@g@chem},
+@@ -1075,7 +1075,7 @@
+ can be found in the man pages
+ @cite{@g@pic@r{(1)}},
+ @cite{@g@eqn@r{(1)}},
+-@cite{@g@tbl@r{(1)}},
++@cite{gtbl@r{(1)}},
+ @cite{@g@grn@r{(1)}},
+ @cite{@g@refer@r{(1)}},
+ @cite{@g@chem@r{(1)}},
+@@ -1534,7 +1534,7 @@
+ 
+ @item -t
+ Run
+-@command{@g@tbl}
++@command{gtbl}
+ preprocessor.
+ 
+ @item -T @var{dev}
+@@ -2102,7 +2102,7 @@
+ To process a
+ @code{roff}
+ input file using the preprocessors
+-@command{@g@tbl}
++@command{gtbl}
+ and
+ @command{@g@pic}
+ and the
+@@ -2115,7 +2115,7 @@
+ a pipeline.
+ 
+ @Example
+-$ @g@pic foo.me | @g@tbl | @g@troff -m e -T utf8 | grotty
++$ @g@pic foo.me | gtbl | @g@troff -m e -T utf8 | grotty
+ @endExample
+ 
+ Shorten this pipeline to an equivalent command using @command{groff}.
+@@ -2694,7 +2694,7 @@
+ and
+ @code{TE}
+ for
+-@command{@g@tbl},
++@command{gtbl},
+ @code{EQ}
+ and
+ @code{EN}
+@@ -5000,7 +5000,7 @@
+ and
+ @option{-t}
+ for
+-@command{@g@tbl}.
++@command{gtbl}.
+ 
+ @c ---------------------------------------------------------------------
+ 
+@@ -5704,7 +5704,7 @@
+ or
+ @samp{\*[*]})
+ in
+-@command{@g@tbl}
++@command{gtbl}
+ table entries.
+ @code{groff} @file{ms}
+ does.
+@@ -6477,7 +6477,7 @@
+ option to suppress normal output.
+ 
+ @Example
+-$ perl -e 'print "#" x 80, "\n";' | @g@nroff -z
++$ perl -e 'print "#" x 80, "\n";' | gnroff -z
+     @error{} cannot adjust line; overset by 15n
+ @endExample
+ 
+@@ -12177,7 +12177,7 @@
+ @command{@g@troff} @c GNU
+ merges both functions into one executable@footnote{A
+ GNU
+-@command{@g@nroff} @c GNU
++@command{gnroff} @c GNU
+ program is available for convenience;
+ it runs
+ GNU
+@@ -12184,7 +12184,7 @@
+ @command{@g@troff} @c GNU
+ to perform formatting;
+ see
+-@cite{@g@nroff@r{(1)}}.}
++@cite{gnroff@r{(1)}}.}
+ that sends its output to a device driver
+ (@command{grotty}
+ for terminal devices,
+@@ -21701,7 +21701,7 @@
+ @command{@g@pic},
+ @command{@g@eqn},
+ and
+-@command{@g@tbl}.
++@command{gtbl}.
+ At startup,
+ GNU
+ @command{troff}
+--- groff-1.25.0/man/groff.7.man.in
++++ groff-1.25.0/man/groff.7.man.in
+@@ -2059,7 +2059,7 @@
+ (The
+ .MR @g@eqn @MAN1EXT@
+ and
+-.MR @g@tbl @MAN1EXT@
++.MR gtbl @MAN1EXT@
+ preprocessors use parameterized but non-delimited special character
+ escape sequences
+ .B \[rs](

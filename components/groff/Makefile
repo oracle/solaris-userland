@@ -29,11 +29,11 @@ COMPONENT_MAKE_JOBS=1
 include ../../make-rules/shared-macros.mk
 
 COMPONENT_NAME=		groff
-COMPONENT_VERSION=	1.23.0
+COMPONENT_VERSION=	1.25.0
 COMPONENT_ARCHIVE_HASH= \
-    sha256:6b9757f592b7518b4902eb6af7e54570bdccba37a871fddb2d30ae3863511c13
+    sha256:24d103a07eb79e418963bce206c8771b649871f83bda2fd4c2e65529c1c56921
 COMPONENT_ANITYA_ID=	1253
-COMPONENT_BAID=		149809
+COMPONENT_BAID=		467561
 
 # NOTE: During an update, do NOT trust generate to split all new files into
 # the correct packages. Since there isn't a simple rule of which file belongs
@@ -46,6 +46,7 @@ include $(WS_MAKE_RULES)/gnu-component.mk
 # Deliver scripts from 64-bit build to the 32-bit location.
 CONFIGURE_LIBDIR.64 =	$(CONFIGURE_LIBDIR.32)
 
+CONFIGURE_OPTIONS +=	MAKE=$(GMAKE)
 CONFIGURE_OPTIONS += \
     --with-appresdir=$(CONFIGURE_PREFIX)/X11/lib/X11/app-defaults
 
