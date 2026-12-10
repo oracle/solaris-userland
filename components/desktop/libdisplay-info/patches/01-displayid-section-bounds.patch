@@ -1,0 +1,72 @@
+CVE-2026-112271: Keep DisplayID v1 reads within the declared section.
+
+If a data block is truncated, stop at the end of the section. Track
+the bytes left after each block and use that count to check padding,
+excluding the trailing checksum.
+
+No upstream fix was available when libdisplay-info 0.3.0 was prepared
+for Solaris. Replace this patch at the next component update that
+includes an upstream fix.
+
+Origin: In-house
+Upstream: https://gitlab.freedesktop.org/emersion/libdisplay-info/-/work_items/64
+
+--- libdisplay-info-0.3.0/displayid.c
++++ libdisplay-info-0.3.0/displayid.c
+@@ -530,9 +530,9 @@
+ 	data_block_size = (size_t) data[0x02] + DISPLAYID_DATA_BLOCK_HEADER_SIZE;
+ 	if (data_block_size > size) {
+ 		add_failure(displayid,
+-			    "The length of this DisplayID data block (%d) exceeds the number of bytes remaining (%zu)",
++			    "The length of this DisplayID data block (%zu) exceeds the number of bytes remaining (%zu)",
+ 			    data_block_size, size);
+-		goto skip;
++		return (ssize_t) size;
+ 	}
+ 
+ 	data_block = calloc(1, sizeof(*data_block));
+@@ -636,7 +636,7 @@
+ _di_displayid_parse(struct di_displayid *displayid, const uint8_t *data,
+ 		    size_t size, struct di_logger *logger)
+ {
+-	size_t section_size, i, max_data_block_size;
++	size_t section_size, remaining;
+ 	ssize_t data_block_size;
+ 	uint8_t product_type;
+ 
+@@ -681,24 +681,22 @@
+ 		return false;
+ 	}
+ 
+-	i = DISPLAYID_MIN_SIZE - 1;
+-	max_data_block_size = 0;
+-	while (i < section_size - 1) {
+-		max_data_block_size = section_size - 1 - i;
+-		if (is_data_block_end(&data[i], max_data_block_size))
+-			break;
+-		data_block_size = parse_data_block(displayid, &data[i],
+-						   max_data_block_size);
++	/* Exclude the section header and trailing checksum. */
++	data += DISPLAYID_MIN_SIZE - 1;
++	remaining = section_size - DISPLAYID_MIN_SIZE;
++	while (!is_data_block_end(data, remaining)) {
++		data_block_size = parse_data_block(displayid, data, remaining);
+ 		if (data_block_size < 0)
+ 			return false;
+ 		assert(data_block_size > 0);
+-		i += (size_t) data_block_size;
+-	}
+-	if (!is_all_zeroes(&data[i], max_data_block_size)) {
+-		if (max_data_block_size < DISPLAYID_DATA_BLOCK_HEADER_SIZE)
++		data += (size_t) data_block_size;
++		remaining -= (size_t) data_block_size;
++	}
++	if (!is_all_zeroes(data, remaining)) {
++		if (remaining < DISPLAYID_DATA_BLOCK_HEADER_SIZE)
+ 			add_failure(displayid,
+ 				    "Not enough bytes remain (%zu) for a DisplayID data block and the DisplayID filler is non-0.",
+-				    max_data_block_size);
++				    remaining);
+ 		else
+ 			add_failure(displayid, "Padding: Contains non-zero bytes.");
+ 	}
