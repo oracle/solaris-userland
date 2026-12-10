@@ -42,20 +42,9 @@ COMPONENT_BAID=                   8025
 
 BUILD_STYLE= ant
 
-# Another test is:
-# To test after you have installed the resulting package do:
-# $ java -cp /usr/share/lib/java/junit.jar:/usr/share/doc/junit/samples/org \
-#       junit/samples/money/MoneyTest
-# ......................
-# Time: 0.003
-#
-# OK (22 tests)
+# Test the newly built jar; system-test remains an installed-package check.
+TEST_TARGET= $(TEST_32)
 SYSTEM_TEST_TARGET= build $(SYSTEM_TEST_32)
-# Your change is not tested unless you install the package onto current
-# machine. So technically it is not correct to have 'gmake test' available.
-# This allows the weekly whole-gate automated tests to be performed and results
-# recorded.
-TEST_TARGET= $(SYSTEM_TEST_TARGET)
 include $(WS_MAKE_RULES)/common.mk
 
 # These ARGS override what is set in build.xml

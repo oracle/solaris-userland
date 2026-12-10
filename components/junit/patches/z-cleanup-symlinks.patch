@@ -1,0 +1,67 @@
+From 9b85ea03a352606ae8014acacbb44f4e15637846 Mon Sep 17 00:00:00 2001
+From: Carsten Varming <cvarming@twitter.com>
+Date: Sat, 21 May 2016 18:02:43 -0400
+Subject: [PATCH] Prevent following symbolic links when deleting temporary
+ directories.
+
+Closes #1303
+
+Upstream: https://github.com/junit-team/junit4/commit/9b85ea03a352606ae8014acacbb44f4e15637846
+
+Adapted to the void-returning JUnit 4.11 cleanup method. The later upstream
+failure-handling simplification (03298e26b29569ccbac3c6c542e9e9f79aee271e)
+affects boolean return propagation, which is absent in this version.
+
+Also check the entry without following links after deletion fails; otherwise
+File.listFiles() would still traverse an undeletable directory symlink.
+Use the reflective NIO API, as in temporary-directory creation, to preserve
+Java 5 API compatibility while using NOFOLLOW_LINKS on Solaris Java 8.
+On Java 5/6, the canonical-path fallback is subject to the JVM's path cache.
+An indeterminate entry type is left in place, preserving 4.11's best-effort
+cleanup behavior. Concurrent modification of the tree is not made race-free.
+
+--- a/src/main/java/org/junit/rules/TemporaryFolder.java
++++ b/src/main/java/org/junit/rules/TemporaryFolder.java
+@@ -183,7 +183,42 @@
+         }
+     }
+ 
++    private static boolean isDirectoryWithoutFollowingLinks(File file) {
++        try {
++            Class<?> filesClass = Class.forName("java.nio.file.Files");
++            Class<?> pathClass = Class.forName("java.nio.file.Path");
++            Class<?> optionClass = Class.forName("java.nio.file.LinkOption");
++            Object options = Array.newInstance(optionClass, 1);
++            Array.set(options, 0, optionClass.getField("NOFOLLOW_LINKS").get(null));
++            Object path = File.class.getDeclaredMethod("toPath").invoke(file);
++            Method isDirectory = filesClass.getDeclaredMethod("isDirectory", pathClass, options.getClass());
++            return Boolean.TRUE.equals(isDirectory.invoke(null, path, options));
++        } catch (ClassNotFoundException legacyJava) {
++            // Java 5 and 6 have no no-follow file attribute API.
++            try {
++                File parent = file.getAbsoluteFile().getParentFile();
++                File entry = parent == null ? file.getAbsoluteFile()
++                        : new File(parent.getCanonicalFile(), file.getName());
++                return entry.getCanonicalFile().equals(entry.getAbsoluteFile())
++                        && file.isDirectory();
++            } catch (IOException e) {
++                return false;
++            }
++        } catch (Exception e) {
++            // If the entry's type cannot be established, do not enumerate it.
++            return false;
++        }
++    }
++
+     private void recursiveDelete(File file) {
++        // Try deleting file before assuming file is a directory
++        // to prevent following symbolic links.
++        if (file.delete()) {
++            return;
++        }
++        if (!isDirectoryWithoutFollowingLinks(file)) {
++            return;
++        }
+         File[] files = file.listFiles();
+         if (files != null) {
+             for (File each : files) {
