@@ -37,12 +37,12 @@ LD_SHARED_OPTIONS_Z_TEXT=
 PATH=$(JAVA_HOME)/bin:/usr/gnu/bin:$(USRBINDIR)
 
 COMPONENT_NAME=			erlang
-COMPONENT_VERSION=		28.5.0.8
+COMPONENT_VERSION=		28.5.0.9
 COMPONENT_PROJECT_URL=	https://erlang.org/
 COMPONENT_SRC_NAME=	otp_src
 COMPONENT_SRC=		$(COMPONENT_SRC_NAME)_$(COMPONENT_VERSION)
 COMPONENT_ARCHIVE_HASH=	\
-    sha256:953491f426ddda5dd53c9ccc4a44af5e4e3b0c041dd127c84e2d1b5110210eed
+    sha256:ec31985aa8715be44d19329dbcc33e89a7d5a43bf63aca4556273701b317e9b4
 COMPONENT_ARCHIVE_URL=  https://github.com/erlang/otp/archive/OTP-${COMPONENT_VERSION}.tar.gz
 COMPONENT_BUGDB=	utility/erlang
 COMPONENT_ANITYA_ID=	707
@@ -54,7 +54,7 @@ COMPONENT_NAME_1=	otp_doc_man
 COMPONENT_SRC_1=	$(COMPONENT_NAME_1)_$(COMPONENT_VERSION)
 COMPONENT_ARCHIVE_1=	$(COMPONENT_SRC_1).tar.gz
 COMPONENT_ARCHIVE_HASH_1=	\
-    sha256:d54715e5fb809d2a41376d68f62af102dbb7ca34b8dc266a15b6d9b1af5186fd
+    sha256:de776c376430267c1559fcd08eb17c6fc8e52dd218474f2f666158b2b4d2ecbc
 COMPONENT_ARCHIVE_URL_1=	https://github.com/erlang/otp/releases/download/OTP-$(COMPONENT_VERSION)/$(COMPONENT_ARCHIVE_1)
 UNPACK_ARGS_1=	-r $(COMPONENT_SRC_1)
 PKG_PROTO_DIRS +=	$(COMPONENT_SRC_1)
@@ -65,13 +65,13 @@ COMPONENT_NAME_2=	otp_doc_html
 COMPONENT_SRC_2=	$(COMPONENT_NAME_2)_$(COMPONENT_VERSION)
 COMPONENT_ARCHIVE_2=	$(COMPONENT_SRC_2).tar.gz
 COMPONENT_ARCHIVE_HASH_2=	\
-    sha256:cbf11e8c5fa4ac8685552529d8786f1d697aa533330f3ea2d71738a4316ee9e2
+    sha256:6a1af24b36e9ba4b58f7d5090f3cb0518603a3c6a89c79b3e2cb7842c54d7ad3
 COMPONENT_ARCHIVE_URL_2=	https://github.com/erlang/otp/releases/download/OTP-$(COMPONENT_VERSION)/$(COMPONENT_ARCHIVE_2)
 UNPACK_ARGS_2=	-r $(COMPONENT_SRC_2)
 PKG_PROTO_DIRS +=	$(COMPONENT_SRC_2)
 COMPONENT_ANITYA_ID_2=	707
 
-COMPONENT_BAID=		452130
+COMPONENT_BAID=		473511
 
 include $(WS_MAKE_RULES)/common.mk
 
@@ -121,6 +121,9 @@ COMPONENT_TEST_TARGETS = smoke_test
 COMPONENT_TEST_ENV += LIBS=-lssp
 COMPONENT_TEST_ENV += SHLIB_EXTRA_LDFLAGS=-shared
 
+# Distributed test nodes generate their cookie in the test build directory.
+COMPONENT_TEST_ENV += HOME="$(COMPONENT_TEST_BUILD_DIR)"
+
 # Some header files are architecture specific, therefore,
 # we must avoid to rename some i386 directories to $(MACH).
 GENERATE_TRANSFORMS := generate/pretrans $(GENERATE_TRANSFORMS)
@@ -131,8 +134,8 @@ GENERATE_PROTO_DIRS += $(COMPONENT_SRC_1)/man/ $(COMPONENT_SRC_2)/ files^files
 RMRPATH= $(ELFEDIT) -e "dyn:delete RUNPATH" -e "dyn:delete RPATH"
 
 COMPONENT_POST_INSTALL_ACTION += \
-	$(RMRPATH) $(PROTOUSRLIBDIR64)/erlang/lib/crypto-5.8.3.3/priv/lib/crypto.so ; \
-	$(RMRPATH) $(PROTOUSRLIBDIR64)/erlang/lib/crypto-5.8.3.3/priv/lib/otp_test_engine.so ;
+	$(RMRPATH) $(PROTOUSRLIBDIR64)/erlang/lib/crypto-5.8.3.4/priv/lib/crypto.so ; \
+	$(RMRPATH) $(PROTOUSRLIBDIR64)/erlang/lib/crypto-5.8.3.4/priv/lib/otp_test_engine.so ;
 
 # remove INSTALL_PREFIX from path
 COMPONENT_POST_INSTALL_ACTION += \
