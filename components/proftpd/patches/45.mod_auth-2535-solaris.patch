@@ -1,0 +1,38 @@
+#
+# Clear the remembered chroot path before resolving DefaultRoot.
+# After a failed FTP login, reset the chroot path, login user/group IDs,
+# and anonymous and directory settings so stale state cannot affect
+# subsequent login attempts.
+#
+# Backport the FTP authentication state cleanup from upstream PR #2535.
+# Adapted to ProFTPD 1.3.9f for the Solaris build, which does not enable mod_sftp.
+# https://github.com/proftpd/proftpd/commit/03b318bcb9e27092ab38b3cfc3394bbb7f8b5765
+#
+diff --git a/modules/mod_auth.c b/modules/mod_auth.c
+--- a/modules/mod_auth.c
++++ b/modules/mod_auth.c
+@@ -1015,6 +1015,11 @@
+        * root.
+        */
+ 
++      /* If we are resolving a DefaultRoot path, then ipso facto we cannot
++       * be chrooted; enforce this assumption.
++       */
++      session.chroot_path = NULL;
++
+       pr_fs_clear_cache2(dir);
+ 
+       PRIVS_USER
+@@ -2057,7 +2062,12 @@
+   reset_authenticated_without_pass(cmd);
+   session.user = session.user_homedir = session.group = NULL;
+   session.gids = session.groups = NULL;
++  session.chroot_path = NULL;
++  session.login_uid = 0;
++  session.login_gid = 0;
+   session.wtmp_log = FALSE;
++  session.anon_config = session.dir_config = NULL;
++  session.anon_user = NULL;
+ 
+   return 0;
+ }

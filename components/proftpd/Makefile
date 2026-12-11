@@ -32,20 +32,20 @@ include ../../make-rules/shared-macros.mk
 LD_SHARED_OPTIONS_Z_DEFS=
 
 COMPONENT_NAME=		proftpd
-COMPONENT_VERSION=	1.3.9c
-IPS_COMPONENT_VERSION=	1.3.9.3.0
+COMPONENT_VERSION=	1.3.9f
+IPS_COMPONENT_VERSION=	1.3.9.6.0
 HUMAN_VERSION=		$(COMPONENT_VERSION)
 COMPONENT_PROJECT_URL=	http://www.proftpd.org/
 COMPONENT_SRC=		$(COMPONENT_NAME)-$(HUMAN_VERSION)
 COMPONENT_ARCHIVE=	$(COMPONENT_SRC).tar.gz
 COMPONENT_ARCHIVE_HASH=	\
-	sha256:724a6aead2f4a284c1df0c96ad778da2a45d38474bb46db8db0921d2b222f300
+	sha256:3b317c78af677d3678adb29c3a57590d3725c5446e1226d5080098f19871b9ef
 COMPONENT_ARCHIVE_URL= https://github.com/proftpd/proftpd/archive/refs/tags/v$(COMPONENT_VERSION).tar.gz
 # COMPONENT_SIG_URL temporarily disabled, The new format is the sigurl json
 # format that requires the sigstore/cosign tool to inspect.
 # COMPONENT_SIG_URL=    https://github.com/proftpd/proftpd/attestations/34307512/download
 COMPONENT_BUGDB=	service/proftpd
-COMPONENT_BAID_PROFTPD=	418685
+COMPONENT_BAID_PROFTPD=	475565
 # For check_anitya target, https://release-monitoring.org/project/7609
 COMPONENT_ANITYA_ID=	7609
 
@@ -159,7 +159,7 @@ COMPONENT_TEST_TRANSFORMS +=	\
 	'-e "/^api\/fsio.c:[0-9]*:F:base:fs_fgetsize_test:0: Failed to get fs size for fd 0: Operation not applicable/d" '
 # With the above deletions the FAILED count can vary, so remove it.
 COMPONENT_TEST_TRANSFORMS +=	\
-	'-e "s|^\(99%: Checks: 816, Failures:\) \([0-9]*\)\(, Errors:\)\(.*\)|\1 ELIDED\3 ELIDED|" ' \
+	'-e "s|^\(99%: Checks: 827, Failures:\) \([0-9]*\)\(, Errors:\)\(.*\)|\1 ELIDED\3 ELIDED|" ' \
 	'-e "/^ FAILED [1-9] test[s]*/d" '
 
 

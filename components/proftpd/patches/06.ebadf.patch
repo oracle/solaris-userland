@@ -1,0 +1,17 @@
+#
+# Different EBADF error string on Solaris:
+# "Bad file number" rather than "Bad file descriptor".
+# Use strerror(EBADF) to match the platform error description.
+#
+
+--- a/tests/api/fsio.c
++++ b/tests/api/fsio.c
+@@ -2553,7 +2553,7 @@ START_TEST (fsio_sys_close_with_error_test) {
+   ck_assert_msg(err != NULL, "Failed to populate error");
+ 
+   expected = pstrcat(p,
+-    "close() failed with \"Bad file descriptor [EBADF (",
++    "close() failed with \"", strerror(EBADF), " [EBADF (",
+     get_errnum(p, EBADF), ")]\"", NULL);
+   errstr = pr_error_strerror(err, PR_ERROR_FORMAT_USE_MINIMAL);
+   ck_assert_msg(strcmp(errstr, expected) == 0, "Expected '%s', got '%s'",

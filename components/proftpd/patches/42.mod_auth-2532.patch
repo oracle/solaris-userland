@@ -1,0 +1,64 @@
+#
+# Prevent repeated HOST commands from restarting the login timeout.
+# Measure the selected virtual host's TimeoutLogin from the original
+# connection time, honoring changes to the host's timeout policy.
+# Adapted from upstream PR #2532 with corrected timer handling.
+# https://github.com/proftpd/proftpd/pull/2532
+#
+
+diff --git a/modules/mod_auth.c b/modules/mod_auth.c
+--- a/modules/mod_auth.c
++++ b/modules/mod_auth.c
+@@ -177,8 +177,6 @@
+   pr_event_unregister(&auth_module, "core.exit", auth_exit_ev);
+   pr_event_unregister(&auth_module, "core.session-reinit", auth_sess_reinit_ev);
+ 
+-  pr_timer_remove(PR_TIMER_LOGIN, &auth_module);
+-
+   /* Reset any MaxPasswordSize setting. */
+   (void) pr_auth_set_max_password_len(session.pool, 0);
+ 
+@@ -229,16 +227,38 @@
+   }
+ 
+   /* Check for a server-specific TimeoutLogin */
++  TimeoutLogin = PR_TUNABLE_TIMEOUTLOGIN;
+   c = find_config(main_server->conf, CONF_PARAM, "TimeoutLogin", FALSE);
+   if (c != NULL) {
+     TimeoutLogin = *((int *) c->argv[0]);
+   }
+ 
+-  /* Start the login timer */
+-  if (TimeoutLogin) {
+-    pr_timer_remove(PR_TIMER_LOGIN, &auth_module);
+-    pr_timer_add(TimeoutLogin, PR_TIMER_LOGIN, &auth_module,
+-      auth_login_timeout_cb, "TimeoutLogin");
++  /* Apply this server's timeout to the original connection time, so HOST
++   * commands cannot restart the full login interval.
++   */
++  pr_timer_remove(PR_TIMER_LOGIN, &auth_module);
++  if (TimeoutLogin > 0) {
++    uint64_t now_ms, elapsed_secs = 0;
++    int remaining;
++
++    if (pr_gettimeofday_millis(&now_ms) < 0) {
++      return -1;
++    }
++
++    if (now_ms > session.connect_time_ms) {
++      elapsed_secs = (now_ms - session.connect_time_ms) / 1000;
++    }
++
++    if (elapsed_secs >= (uint64_t) TimeoutLogin) {
++      auth_login_timeout_cb(0, 0, 0, NULL);
++      return -1;
++    }
++
++    remaining = TimeoutLogin - (int) elapsed_secs;
++    if (pr_timer_add(remaining, PR_TIMER_LOGIN, &auth_module,
++        auth_login_timeout_cb, "TimeoutLogin") < 0) {
++      return -1;
++    }
+   }
+ 
+   if (auth_client_connected == FALSE) {
