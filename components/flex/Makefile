@@ -23,7 +23,6 @@
 # Copyright (c) 2011, 2026, Oracle and/or its affiliates.
 #
 
-COMPILER= studio
 BUILD_BITS= 64_and_32
 include ../../make-rules/shared-macros.mk
 
@@ -31,22 +30,22 @@ include ../../make-rules/shared-macros.mk
 LD_SHARED_OPTIONS_Z_DEFS=
 
 COMPONENT_NAME=		flex
-COMPONENT_VERSION=	2.6.4
+COMPONENT_VERSION=	2.7.19
 COMPONENT_PROJECT_URL=	https://github.com/westes/flex
-COMPONENT_ARCHIVE=	v$(COMPONENT_VERSION).tar.gz
+COMPONENT_ARCHIVE=	$(COMPONENT_SRC).tar.gz
 COMPONENT_ARCHIVE_HASH=	\
-    sha256:4df278468142e457a9e5f6492a7d39fdb34bd7e7d42ec21b3c382889b34cfefe
-COMPONENT_ARCHIVE_URL=	$(COMPONENT_PROJECT_URL)/archive/$(COMPONENT_ARCHIVE)
+    sha256:ae52943671ebb4dc355a722729b84d78b2dfe1b5a791bac4db7ed864d31bb6a4
+COMPONENT_ARCHIVE_URL=	$(COMPONENT_PROJECT_URL)/releases/download/v$(COMPONENT_VERSION)/$(COMPONENT_ARCHIVE)
 COMPONENT_ANITYA_ID=	819
 
-COMPONENT_BAID=		40008
+COMPONENT_BAID=		476575
 
 LDFLAGS += $(CC_BITS)
 
-include $(WS_MAKE_RULES)/common.mk
+# The upstream C++ tests use C++11 features such as override.
+CXXFLAGS += -std=c++11
 
-# GNU Build System files have to be regenerated for automake 1.16.
-COMPONENT_PREP_ACTION +=	( cd $(@D) ; $(CONFIG_SHELL) autogen.sh; autoreconf -fiv);
+include $(WS_MAKE_RULES)/common.mk
 
 COMPONENT_PRE_CONFIGURE_ACTION += ($(CLONEY) $(SOURCE_DIR) $(@D))
 
