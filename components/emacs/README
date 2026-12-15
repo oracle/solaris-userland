@@ -104,6 +104,20 @@ information needed to understand how this component is put together.
 	     Reported in September 2026.  This patch can be removed when
 	     upgrading to Emacs 31.2.
 
+	vhdl-mode.patch
+	    X3r0Day discovered that Emacs in its default configuration
+	    unconditionally executes Lisp code in VHDL project files.
+	    An attacker could include such files in an innocuous tarball or Git
+	    clone that otherwise has nothing to do with VHDL, and Emacs would
+	    execute the Lisp.
+
+	    This affects all versions of Emacs since the version 22.1, so
+	    practically speaking, it affects all versions of Emacs in use.
+
+	    The attached patch resolves the problem.
+	    It will be part of the upcoming Emacs 31.2 release.
+
+
 - The following line in Makefile must be uncommented if any patches
   modify configure.ac, and commented otherwise:
 

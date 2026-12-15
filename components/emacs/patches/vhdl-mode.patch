@@ -1,0 +1,79 @@
+>From 5b8633552f7bf04b2e3cd4a6a3d09b6e44cad02f Mon Sep 17 00:00:00 2001
+From: Sean Whitton <spwhitton@spwhitton.name>
+Date: Thu, 10 Dec 2026 10:36:07 +0000
+Subject: [PATCH] vhdl-mode: Prompt before `load-file' on untrusted content
+
+* lisp/files.el (file-trusted-content-p):
+* lisp/progmodes/vhdl-mode.el (vhdl--prompt-and-load): New
+functions.
+(vhdl-import-project, vhdl-load-cache): Call
+vhdl--prompt-and-load instead of load-file (CVE-2026-149590).
+---
+ lisp/files.el               | 10 ++++++++++
+ lisp/progmodes/vhdl-mode.el | 14 ++++++++++++--
+ 2 files changed, 22 insertions(+), 2 deletions(-)
+
+diff --git a/lisp/files.el b/lisp/files.el
+index 05ddffbc942..60397cdff17 100644
+--- a/lisp/files.el
++++ b/lisp/files.el
+@@ -773,6 +773,16 @@ trusted-content-p
+                     (setq trusted t)))
+                 trusted))))))))
+ 
++(defun file-trusted-content-p (file-name)
++  "Return non-nil if we trust the contents of a buffer visiting FILE-NAME.
++Here, trust means `trusted-content-p' (which see) returning non-nil in
++such a buffer."
++  (if-let* ((buf (find-buffer-visiting file-name)))
++      (with-current-buffer buf (trusted-content-p))
++    (let ((buf (find-file-noselect file-name)))
++      (unwind-protect (with-current-buffer buf (trusted-content-p))
++        (kill-buffer buf)))))
++
+ ;; This is an odd variable IMO.
+ ;; You might wonder why it is needed, when we could just do:
+ ;; (setq-local enable-local-variables nil)
+diff --git a/lisp/progmodes/vhdl-mode.el b/lisp/progmodes/vhdl-mode.el
+index 3de7b7eab5a..5641c129698 100644
+--- a/lisp/progmodes/vhdl-mode.el
++++ b/lisp/progmodes/vhdl-mode.el
+@@ -13114,6 +13114,16 @@ vhdl-export-project
+       (kill-buffer (current-buffer))
+       (set-buffer orig-buffer))))
+ 
++(defun vhdl--prompt-and-load (file-name)
++  "Load FILE-NAME, but prompt first unless it's trusted content."
++  (if (or (file-trusted-content-p file-name)
++          (yes-or-no-p
++           (substitute-quotes
++            (format "Loading `%s' can run arbitrary Lisp; continue?"
++                    file-name))))
++      (load-file file-name)
++    (user-error "Aborted")))
++
+ (defun vhdl-import-project (file-name &optional auto not-make-current)
+   "Read project setup and set current project."
+   (interactive
+@@ -13127,7 +13137,7 @@ vhdl-import-project
+   (when (file-exists-p file-name)
+     (condition-case ()
+ 	(let ((current-project vhdl-project))
+-	  (load-file file-name)
++	  (vhdl--prompt-and-load file-name)
+ 	  (when (/= (length (vhdl-aget vhdl-project-alist vhdl-project)) 10)
+ 	    (vhdl-adelete 'vhdl-project-alist vhdl-project)
+ 	    (error ""))
+@@ -14710,7 +14720,7 @@ vhdl-load-cache
+       (add-hook 'kill-emacs-hook #'vhdl-save-caches))
+     (when (file-exists-p file-dir-name)
+       (condition-case ()
+-	  (progn (load-file file-dir-name)
++	  (progn (vhdl--prompt-and-load file-dir-name)
+ 		 (string< (mapconcat
+ 			   (lambda (a) (format "%3d" (string-to-number a)))
+ 			   (split-string "3.33" "\\.") "")
+-- 
+2.43.7
+
+
