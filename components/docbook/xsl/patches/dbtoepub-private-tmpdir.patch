@@ -1,0 +1,50 @@
+From 10c1f2e3a565c4799ec1106784c76f6cd7f2f2ea Mon Sep 17 00:00:00 2001
+From: Shlomi Fish <shlomif@shlomifish.org>
+Date: Fri, 26 Apr 2019 21:50:33 +0300
+Subject: [PATCH] Fix insecure tmpdir() creation.
+
+See https://ruby-doc.org/stdlib-2.0.0/libdoc/tmpdir/rdoc/Dir.html -
+tmpdir returns the same value everytime and as a result the tmpdirs can
+be identical or existing.
+
+SECURITY!
+
+Thanks to phaul from #ruby .
+
+Upstream: https://github.com/docbook/xslt10-stylesheets/commit/10c1f2e3a565c4799ec1106784c76f6cd7f2f2ea
+Upstream PR: https://github.com/docbook/xslt10-stylesheets/pull/144
+
+Adapted to 1.75.2: use the private directory directly, with the block form
+of Dir.mktmpdir so Ruby removes the directory and its contents on normal
+return or an exception, including failure in DocBook::Epub.new. The
+upstream change leaves both the private parent and its timestamp-named
+child behind. The upstream spec files are absent from this release archive.
+
+--- a/epub/bin/dbtoepub
++++ b/epub/bin/dbtoepub
+@@ -60,15 +60,15 @@
+ end
+ 
+ db_files.each {|docbook_file|
+-  dir = File.expand_path(File.join(Dir.tmpdir, ".epubtmp#{Time.now.to_f.to_s}"))
+-  FileUtils.mkdir_p(dir)
+-  e = DocBook::Epub.new(docbook_file, dir, css_file, customization_layer, otf_files)
++  Dir.mktmpdir("dbtoepub-") do |dir|
++    e = DocBook::Epub.new(docbook_file, dir, css_file, customization_layer, otf_files)
+ 
+-  if output_file
+-    epub_file = output_file
+-  else  
+-    epub_file = File.basename(docbook_file, ".xml") + ".epub"
+-  end  
+-  puts "Rendering DocBook file #{docbook_file} to #{epub_file}" if verbose
+-  e.render_to_file(epub_file)
++    if output_file
++      epub_file = output_file
++    else
++      epub_file = File.basename(docbook_file, ".xml") + ".epub"
++    end
++    puts "Rendering DocBook file #{docbook_file} to #{epub_file}" if verbose
++    e.render_to_file(epub_file)
++  end
+ }  

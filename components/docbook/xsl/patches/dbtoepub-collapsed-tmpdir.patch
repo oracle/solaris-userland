@@ -1,0 +1,36 @@
+Keep the collapsed DocBook input in the conversion working directory so
+it shares the private directory's permissions, isolation and cleanup.
+Resolve entities and XIncludes in one xmllint invocation on the original
+input. Otherwise, resolving XIncludes after moving the entity-expanded
+input would use the temporary directory as the base for relative URIs.
+
+This is a local completion of the upstream private-directory correction:
+https://github.com/docbook/xslt10-stylesheets/commit/10c1f2e3a565c4799ec1106784c76f6cd7f2f2ea
+The upstream library writes the collapsed input beside the source document:
+https://github.com/docbook/xslt10-stylesheets/blob/10c1f2e3a565c4799ec1106784c76f6cd7f2f2ea/xsl/epub/bin/lib/docbook.rb
+xmllint options:
+https://gnome.pages.gitlab.gnome.org/libxml2/xmllint.html
+
+--- a/epub/bin/lib/docbook.rb
++++ b/epub/bin/lib/docbook.rb
+@@ -115,15 +115,12 @@
+     # were XIncluded or added by ENTITY
+     #   http://sourceforge.net/tracker/?func=detail&aid=2750442&group_id=21935&atid=373747
+     def collapse_docbook
+-      collapsed_file = File.join(File.expand_path(File.dirname(@docbook_file)), 
++      collapsed_file = File.join(File.expand_path(@output_dir),
+                                  '.collapsed.' + File.basename(@docbook_file))
+-      entity_collapse_command = "xmllint --loaddtd --noent -o '#{collapsed_file}' '#{@docbook_file}'"
+-      entity_success = system(entity_collapse_command)
+-      raise "Could not collapse named entites in #{@docbook_file}" unless entity_success
+-
+-      xinclude_collapse_command = "xmllint --xinclude -o '#{collapsed_file}' '#{collapsed_file}'"
+-      xinclude_success = system(xinclude_collapse_command)
+-      raise "Could not collapse XIncludes in #{@docbook_file}" unless xinclude_success
++      # Resolve relative XIncludes against the original input before relocating it.
++      collapse_command = "xmllint --loaddtd --noent --xinclude -o '#{collapsed_file}' '#{@docbook_file}'"
++      collapse_success = system(collapse_command)
++      raise "Could not collapse DocBook file #{@docbook_file}" unless collapse_success
+ 
+       @to_delete << collapsed_file
+       return collapsed_file
