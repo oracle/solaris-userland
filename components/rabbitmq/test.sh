@@ -25,23 +25,74 @@
 # Script rabbitmq-server requires GNU version of grep.
 export PATH=/usr/gnu/bin:/usr/bin:/usr/sbin
 
-if [ $# -ne 2 ]; then
-  echo "Testing script requires two arguments!"
-  echo "usage: $0 <RABBITMQ_SOURCE_DIR> <RABBITMQ_TEMP_DIR>"
+if [ $# -ne 3 ]; then
+  echo "Testing script requires three arguments!"
+  echo "usage: $0 <RABBITMQ_SOURCE_DIR> <RABBITMQ_TEMP_DIR> <RABBITMQ_TEST_SOURCE_DIR>"
   exit 1
 fi
 
 RABBITMQ_SOURCE_DIR="$1"
 RABBITMQ_TEMP_DIR="$2"
+RABBITMQ_TEST_SOURCE_DIR="$3"
 mkdir -p "${RABBITMQ_TEMP_DIR}" 2> /dev/null
 
-if [ ! -d "${RABBITMQ_SOURCE_DIR}" -o ! -d "${RABBITMQ_TEMP_DIR}" ]; then
+if [ ! -d "${RABBITMQ_SOURCE_DIR}" -o ! -d "${RABBITMQ_TEMP_DIR}" -o \
+     ! -d "${RABBITMQ_TEST_SOURCE_DIR}" ]; then
   echo "Invalid input arguments! They should be directories!" >&2
   exit 1
 fi
 
 if [ ! -w "${RABBITMQ_TEMP_DIR}" ]; then
   echo "Temp directory is not writeable!" >&2
+  exit 1
+fi
+
+# Give the test nodes their own random cookie without using the user's cookie
+# file. Both the broker and its command-line clients must use the same value.
+RABBITMQ_ERLANG_COOKIE=$(erl -noshell -eval \
+    'io:put_chars(binary:encode_hex(crypto:strong_rand_bytes(32))), halt().') || exit 1
+export RABBITMQ_ERLANG_COOKIE
+export ERL_AFLAGS="${ERL_AFLAGS} -setcookie ${RABBITMQ_ERLANG_COOKIE}"
+
+# Run complete upstream suites that use only the bundled applications and OTP.
+# Compile them separately so test modules are never included in the plugins.
+UPSTREAM_TEST_DIR="${RABBITMQ_TEMP_DIR}/upstream"
+mkdir -p "${UPSTREAM_TEST_DIR}/logs" || exit 1
+for suite in \
+    rabbit_common/test/rabbit_command_assembler_SUITE \
+    rabbit_common/test/rabbit_re_SUITE \
+    rabbit_common/test/rabbit_semver_SUITE \
+    rabbit_common/test/rabbit_semver_range_SUITE \
+    rabbit_common/test/unit_json_SUITE \
+    amqp10_client/test/msg_SUITE \
+    rabbitmq_management/test/rabbit_mgmt_oauth_token_proxy_SUITE
+do
+  cp "${RABBITMQ_TEST_SOURCE_DIR}/deps/${suite}.erl" \
+      "${UPSTREAM_TEST_DIR}/" || exit 1
+done
+
+if ! ERL_LIBS="${RABBITMQ_SOURCE_DIR}/deps" erlc \
+    -I "${RABBITMQ_SOURCE_DIR}/deps/rabbit_common/include" \
+    -o "${UPSTREAM_TEST_DIR}" "${UPSTREAM_TEST_DIR}"/*_SUITE.erl \
+    > "${UPSTREAM_TEST_DIR}/compile.log" 2>&1; then
+  cat "${UPSTREAM_TEST_DIR}/compile.log" >&2
+  exit 1
+fi
+
+# These suites run in one VM and do not need epmd. The ct_run executable
+# starts a named node by default.
+if ! erl -noshell -pa "${RABBITMQ_SOURCE_DIR}"/deps/*/ebin \
+    -eval '
+      [Dir] = init:get_plain_arguments(),
+      Result = ct:run_test([{dir, Dir}, {logdir, filename:join(Dir, "logs")},
+                            {auto_compile, false}]),
+      case Result of
+          {Passed, 0, {_, 0}} when Passed > 0 -> halt(0);
+          _ -> io:format(standard_error, "Common Test result: ~p~n", [Result]),
+               halt(1)
+      end.' -extra "${UPSTREAM_TEST_DIR}" \
+    > "${UPSTREAM_TEST_DIR}/run.log" 2>&1; then
+  cat "${UPSTREAM_TEST_DIR}/run.log" >&2
   exit 1
 fi
 
@@ -186,7 +237,7 @@ PONG
 
 # Copy and extract required plugin dependencies.
 cd "${RABBITMQ_PLUGINS_DIR}/"
-cp -r amqp_client* credentials_obfuscation* rabbit_common* ranch* recon* thoas* "${PINGPONG_TEST_DIR}"
+cp -r amqp_client* credentials_obfuscation* rabbit_common* ranch* recon* "${PINGPONG_TEST_DIR}"
 
 cd "${PINGPONG_TEST_DIR}/"
 find . -name '*.ez' -exec unzip {} > /dev/null \;

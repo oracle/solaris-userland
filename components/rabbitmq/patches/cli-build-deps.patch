@@ -1,0 +1,17 @@
+Order CLI escript installation after the release dependencies so that
+parallel builds do not start the CLI compiler before rabbit_common is ready.
+
+https://github.com/rabbitmq/rabbitmq-server/pull/18735
+
+--- a/Makefile
++++ b/Makefile
+@@ -86,6 +86,9 @@
+ 
+ include erlang.mk
+ include mk/github-actions.mk
++
++# The CLI escript uses the dependencies built by the release Makefile.
++install-cli-escripts: | deps
+ 
+ # --------------------------------------------------------------------
+ # Distribution - common variables and generic functions.

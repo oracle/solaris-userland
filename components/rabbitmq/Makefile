@@ -27,18 +27,25 @@ include ../../make-rules/shared-macros.mk
 
 PATH=/usr/gnu/bin:/usr/bin:/usr/sbin
 
-COMPONENT_NAME=		rabbitmq-server
-COMPONENT_VERSION=	4.3.6
-COMPONENT_SRC_NAME=	rabbitmq-server
-COMPONENT_PROJECT_URL=	https://www.rabbitmq.com/
-COMPONENT_ARCHIVE=	$(COMPONENT_NAME)-$(COMPONENT_VERSION).tar.xz
-COMPONENT_BUGDB=	service/rabbitmq
-COMPONENT_ANITYA_ID=	5585
-COMPONENT_ARCHIVE_HASH= sha256:ea702e5fb89ac0c8822fac820cf60bb354c8af4149337dad863f9f08072ee612
-COMPONENT_ARCHIVE_URL= https://github.com/rabbitmq/rabbitmq-server/releases/download/v$(COMPONENT_VERSION)/$(COMPONENT_ARCHIVE)
-COMPONENT_SIG_URL=	$(COMPONENT_ARCHIVE_URL).asc
+COMPONENT_NAME=			rabbitmq-server
+COMPONENT_VERSION=		4.4.1
+COMPONENT_SRC_NAME=		rabbitmq-server
+COMPONENT_PROJECT_URL=		https://www.rabbitmq.com/
+COMPONENT_ARCHIVE=		$(COMPONENT_NAME)-$(COMPONENT_VERSION).tar.xz
+COMPONENT_BUGDB=		service/rabbitmq
+COMPONENT_ANITYA_ID=		5585
+COMPONENT_ARCHIVE_HASH=		sha256:dbe50d6e29a9e3842f42baa780814e0218a5e77cf2175fd46ca731f3f68acf9d
+COMPONENT_ARCHIVE_URL=		https://github.com/rabbitmq/rabbitmq-server/releases/download/v$(COMPONENT_VERSION)/$(COMPONENT_ARCHIVE)
+COMPONENT_SIG_URL=		$(COMPONENT_ARCHIVE_URL).asc
 
-COMPONENT_BAID=		445878
+# The release distribution omits the upstream Common Test suites.
+COMPONENT_ARCHIVE_TESTS=	rabbitmq-server-tests-$(COMPONENT_VERSION).tar.gz
+COMPONENT_ARCHIVE_HASH_TESTS=	sha256:bced2e226d5c3fb9b40fdb170147c2f0487dddbad08e4669e0575f19e0c9e628
+COMPONENT_ARCHIVE_URL_TESTS=	https://github.com/rabbitmq/rabbitmq-server/archive/refs/tags/v$(COMPONENT_VERSION).tar.gz
+COMPONENT_SRC_TESTS=		rabbitmq-tests-$(COMPONENT_VERSION)
+UNPACK_ARGS_TESTS=		-r $(COMPONENT_SRC_TESTS)
+
+COMPONENT_BAID=			473745
 
 BUILD_STYLE= justmake
 
@@ -48,7 +55,7 @@ BUILD_STYLE= justmake
 # enough. This change makes sure that the automated builds are not halted but
 # rather RabbitMQ is built in three attempts.
 GMAKE := $(WS_TOOLS)/repeat_cmd 3 45m $(GMAKE)
-COMPONENT_BUILD_ENV += REPEAT_CMD_CLEANUP="gmake clean"
+COMPONENT_BUILD_ENV +=		REPEAT_CMD_CLEANUP="gmake clean"
 
 include $(WS_MAKE_RULES)/common.mk
 
@@ -58,14 +65,17 @@ ASLR_MODE = $(ASLR_NOT_APPLICABLE)
 CLONEY := echo
 # Copy the RabbitMQ source code, remove the bundled hex (bytecode),
 # and use the system hex to extract sources of Elixir dependencies.
-COMPONENT_PRE_BUILD_ACTION = ( cp -rd $(SOURCE_DIR)/. $(@D) ) ;
+COMPONENT_PRE_BUILD_ACTION =	( cp -rd $(SOURCE_DIR)/. $(@D) ) ;
 
 COMPONENT_BUILD_TARGETS =	all install-cli
-COMPONENT_BUILD_ENV += LC_ALL=en_US.UTF-8
-COMPONENT_BUILD_ENV += PATH=$(PATH)
-COMPONENT_BUILD_ENV += RABBITMQ_VERSION=$(COMPONENT_VERSION)
+COMPONENT_BUILD_ENV +=		LC_ALL=en_US.UTF-8
+COMPONENT_BUILD_ENV +=		PATH=$(PATH)
+# Release archives lack Git metadata for version detection. Set the version
+# as a make argument so it also reaches recursive builds.
+COMPONENT_BUILD_ARGS +=		RABBITMQ_VERSION=$(COMPONENT_VERSION)
 
-COMPONENT_INSTALL_TARGETS = install install-man
+COMPONENT_INSTALL_TARGETS =	install install-man
+COMPONENT_INSTALL_ARGS +=	RABBITMQ_VERSION=$(COMPONENT_VERSION)
 COMPONENT_INSTALL_ENV +=	DESTDIR=$(PROTO_DIR)
 COMPONENT_INSTALL_ENV +=	MANDIR=/usr/share/man
 COMPONENT_INSTALL_ENV +=	RMQ_ROOTDIR=/usr
@@ -77,12 +87,13 @@ COMPONENT_INSTALL_ENV +=	LC_ALL=en_US.UTF-8
 # We need to create and install plugins before the tests.
 $(TEST_TARGET): $(INSTALL_TARGET)
 
-# Execute a quick test to verify RabbitMQ installation.
+# Run upstream unit suites and verify RabbitMQ installation.
 # RabbitMQ service has to be disabled before the testing.
 COMPONENT_TEST_DIR =		$(COMPONENT_DIR)
 COMPONENT_TEST_CMD =		$(SHELL)
 COMPONENT_TEST_ENV =		LC_ALL=en_US.UTF-8
-COMPONENT_TEST_TARGETS =	test.sh $(BUILD_DIR_64) $(BUILD_DIR_64)/test-rabbit
+COMPONENT_TEST_TARGETS =	test.sh $(BUILD_DIR_64) $(BUILD_DIR_64)/test-rabbit \
+	$(SOURCE_DIR_TESTS)/$(COMPONENT_SRC)
 COMPONENT_TEST_TRANSFORMS +=	'-e "/is updated to a safe effective value of/d"'
 
 CBE_PACKAGES += runtime/elixir
