@@ -1,0 +1,91 @@
+From a579e8617882a85e5920835c32ca7645c9181a61 Mon Sep 17 00:00:00 2001
+From: Acts1631 <acts1611kjv@proton.me>
+Date: Sun, 12 Jul 2026 20:14:54 -0400
+Subject: [PATCH] hsts: normalize trailing-dot hostnames
+
+* src/hsts.c (hsts_canonical_host): New function.
+  (hsts_find_entry, hsts_new_entry_internal, hsts_store_entry): Use
+  canonical HSTS host keys.
+  (test_hsts_url_rewrite_superdomain,
+  test_hsts_url_rewrite_congruent): Test trailing-dot hostnames.
+
+Treat terminal DNS root labels as aliases when applying HSTS policies.
+
+Copyright-paperwork-exempt: Yes
+
+Upstream commit:
+https://gitlab.com/gnuwget/wget/-/commit/a579e8617882a85e5920835c32ca7645c9181a61
+
+Only production implementation hunks are included.
+
+--- a/src/hsts.c
++++ b/src/hsts.c
+@@ -112,6 +112,21 @@
+ 
+ /* Private functions. Feel free to make some of these public when needed. */
+ 
++/* Return the canonical form used for HSTS host keys.  A trailing dot is
++   the DNS root label and does not identify a different host.  */
++
++static char *
++hsts_canonical_host (const char *host)
++{
++  char *result = xstrdup_lower (host);
++  size_t len = strlen (result);
++
++  while (len && result[len - 1] == '.')
++    result[--len] = 0;
++
++  return result;
++}
++
+ static struct hsts_kh_info *
+ hsts_find_entry (hsts_store_t store,
+                  const char *host, int explicit_port,
+@@ -124,7 +139,7 @@
+   char *org_ptr = NULL;
+ 
+   k = (struct hsts_kh *) xnew (struct hsts_kh);
+-  k->host = xstrdup_lower (host);
++  k->host = hsts_canonical_host (host);
+   k->explicit_port = explicit_port;
+ 
+   /* save pointer so that we don't get into trouble later when freeing */
+@@ -177,7 +192,7 @@
+   struct hsts_kh_info *khi = xnew0 (struct hsts_kh_info);
+   bool success = false;
+ 
+-  kh->host = xstrdup_lower (host);
++  kh->host = hsts_canonical_host (host);
+   kh->explicit_port = MAKE_EXPLICIT_PORT (SCHEME_HTTPS, port);
+ 
+   khi->created = created;
+@@ -185,7 +200,7 @@
+   khi->include_subdomains = include_subdomains;
+ 
+   /* Check validity */
+-  if (check_validity && !hsts_is_host_name_valid (host))
++  if (check_validity && (!*kh->host || !hsts_is_host_name_valid (kh->host)))
+     goto bail;
+ 
+   if (check_expired && ((khi->created + khi->max_age) < khi->created))
+@@ -445,8 +460,9 @@
+   enum hsts_kh_match match = NO_MATCH;
+   struct hsts_kh *kh = xnew(struct hsts_kh);
+   struct hsts_kh_info *entry = NULL;
+-
+-  if (hsts_is_host_eligible (scheme, host))
++  char *canonical_host = hsts_canonical_host (host);
++
++  if (*canonical_host && hsts_is_host_eligible (scheme, canonical_host))
+     {
+       port = MAKE_EXPLICIT_PORT (scheme, port);
+       entry = hsts_find_entry (store, host, port, &match, kh);
+@@ -494,6 +510,7 @@
+     }
+ 
+   xfree (kh);
++  xfree (canonical_host);
+ 
+   return result;
+ }

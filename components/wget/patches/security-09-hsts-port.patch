@@ -1,0 +1,75 @@
+From 66757f66e6ebc25d3e9ea4b79b97c7ac324b0b32 Mon Sep 17 00:00:00 2001
+From: Acts1631 <acts1611kjv@proton.me>
+Date: Sun, 12 Jul 2026 20:14:54 -0400
+Subject: [PATCH] hsts: apply port-zero policies to alternate ports
+
+* src/hsts.c (hsts_match): Fall back to a port-zero HSTS policy
+  after a port-specific lookup fails.
+  (test_hsts_url_rewrite_superdomain,
+  test_hsts_url_rewrite_congruent): Test alternate-port rewrites.
+
+Apply host-wide HSTS policies to HTTP URLs on non-default ports.
+
+Copyright-paperwork-exempt: Yes
+
+Upstream commit:
+https://gitlab.com/gnuwget/wget/-/commit/66757f66e6ebc25d3e9ea4b79b97c7ac324b0b32
+
+Only production implementation hunks are included.
+
+--- a/src/hsts.c
++++ b/src/hsts.c
+@@ -391,17 +391,17 @@
+ {
+   bool url_changed = false;
+   struct hsts_kh_info *entry = NULL;
+-  struct hsts_kh *kh = xnew(struct hsts_kh);
++  struct hsts_kh kh = { 0 };
+   enum hsts_kh_match match = NO_MATCH;
+   int port = MAKE_EXPLICIT_PORT (u->scheme, u->port);
+ 
+   /* avoid doing any computation if we're already in HTTPS */
+   if (!hsts_is_scheme_valid (u->scheme))
+     {
+-      entry = hsts_find_entry (store, u->host, port, &match, kh);
+-      if (entry)
++      for (;;)
+         {
+-          if ((entry->created + entry->max_age) >= time(NULL))
++          entry = hsts_find_entry (store, u->host, port, &match, &kh);
++          if (entry && (entry->created + entry->max_age) >= time(NULL))
+             {
+               if ((match == CONGRUENT_MATCH) ||
+                   (match == SUPERDOMAIN_MATCH && entry->include_subdomains))
+@@ -414,17 +414,25 @@
+                   url_changed = true;
+                   store->changed = true;
+                 }
++              break;
+             }
+-          else
++          if (entry)
+             {
+-              hsts_remove_entry (store, kh);
++              hsts_remove_entry (store, &kh);
+               store->changed = true;
+             }
++
++          xfree (kh.host);
++          kh.host = NULL;
++
++          /* Port-zero entries are host-wide policies.  Nonzero entries
++             exist for tests, but must not prevent a host-wide match. */
++          if (port == 0)
++            break;
++          port = 0;
+         }
+-      xfree (kh->host);
+-    }
+-
+-  xfree (kh);
++      xfree (kh.host);
++    }
+ 
+   return url_changed;
+ }

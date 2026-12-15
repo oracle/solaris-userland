@@ -1,0 +1,28 @@
+From 6f176eee2833a945bf3a870fad4f1ec2bf92843a Mon Sep 17 00:00:00 2001
+From: Nicholas Carlini <npc@anthropic.com>
+Date: Wed, 3 Jun 2026 11:58:23 +0200
+Subject: [PATCH] * src/iri.c (do_conversion): Fix heap buffer overflow
+
+
+Upstream commit:
+https://gitlab.com/gnuwget/wget/-/commit/6f176eee2833a945bf3a870fad4f1ec2bf92843a
+
+diff --git a/src/iri.c b/src/iri.c
+index 3a3306f1..3e26a573 100644
+--- a/src/iri.c
++++ b/src/iri.c
+@@ -180,6 +180,14 @@ do_conversion (const char *tocode, const char *fromcode, char const *in_org, siz
+                       _("Incomplete or invalid multibyte sequence encountered\n"));
+ 
+           invalid++;
++          if (outlen == 0)
++            {
++              char *new = xrealloc (s, len * 2 + 1);
++              *out = new + (*out - s);
++              s = new;
++              outlen += len;
++              len *= 2;
++            }
+           **out = *in;
+           in++;
+           inlen--;

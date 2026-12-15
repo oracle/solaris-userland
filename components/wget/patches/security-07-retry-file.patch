@@ -1,0 +1,185 @@
+From 5a31b8481cf9144acdec71159ade7bba1fa97ee7 Mon Sep 17 00:00:00 2001
+From: Acts1631 <acts1611kjv@proton.me>
+Date: Fri, 10 Jul 2026 17:15:18 -0400
+Subject: [PATCH] http: reject symlink replacement before retry writes
+
+* src/http.c (open_output_stream): Safely reopen download targets
+  after a partial transfer.
+* src/ftp.c (getftp): Likewise.
+* src/utils.c (fopen_nofollow): New function.
+* src/utils.h: Declare it.
+
+After a partial HTTP or FTP transfer, Wget reopens the local target by
+pathname. An attacker who can modify the download directory can replace the
+partially written file with a symlink before that reopen, causing Wget to
+append to or overwrite the symlink target with its own privileges.
+
+Use an inode-checked reopen helper for existing regular files. It uses
+O_NOFOLLOW where available and validates the opened descriptor before writing
+or truncating it. A replacement symlink is rejected, and later pathname
+changes cannot redirect the already-open descriptor.
+
+When --start-pos requests a non-existent target, create it exclusively so the
+normal download path continues to work.
+
+Copyright-paperwork-exempt: Yes
+
+Upstream commit:
+https://gitlab.com/gnuwget/wget/-/commit/5a31b8481cf9144acdec71159ade7bba1fa97ee7
+
+Adapted to 1.25.0: replace the original nested fdopen/open temporary-file
+expression directly. The intermediate open-error check from upstream commit
+b32afe2d84259013c452c4074bea1d33ddb63126 is superseded by the safe reopen
+and the common stream-open error handling.
+
+--- a/src/ftp.c
++++ b/src/ftp.c
+@@ -1463,7 +1463,9 @@
+               fp = fopen (con->target, "a", FOPEN_OPT_ARGS);
+             }
+ #else /* def __VMS */
+-          fp = fopen (con->target, "ab");
++          fp = fopen_nofollow (con->target, "ab");
++          if (!fp && errno == ENOENT)
++            fp = fopen_excl (con->target, BIN_TYPE_FILE);
+ #endif /* def __VMS [else] */
+         }
+       else if (opt.noclobber || opt.always_rest || opt.timestamping || opt.dirstruct
+@@ -1497,7 +1499,9 @@
+               fp = fopen (con->target, "w", FOPEN_OPT_ARGS);
+             }
+ #else /* def __VMS */
+-          fp = fopen (con->target, "wb");
++          fp = fopen_nofollow (con->target, "wb");
++          if (!fp && errno == ENOENT)
++            fp = fopen_excl (con->target, BIN_TYPE_FILE);
+ #endif /* def __VMS [else] */
+         }
+       else
+--- a/src/http.c
++++ b/src/http.c
+@@ -2585,7 +2585,9 @@
+           open_id = 21;
+           *fp = fopen (hs->local_file, "ab", FOPEN_OPT_ARGS);
+ #else /* def __VMS */
+-          *fp = fopen (hs->local_file, "ab");
++          *fp = fopen_nofollow (hs->local_file, "ab");
++          if (!*fp && errno == ENOENT)
++            *fp = fopen_excl (hs->local_file, FOPEN_BIN_FLAG);
+ #endif /* def __VMS [else] */
+         }
+       else if (ALLOW_CLOBBER || count > 0)
+@@ -2608,11 +2610,15 @@
+ #else /* def __VMS */
+           if (hs->temporary)
+             {
+-              *fp = fdopen (open (hs->local_file, O_BINARY | O_CREAT | O_TRUNC | O_WRONLY, S_IRUSR | S_IWUSR), "wb");
++              *fp = fopen_nofollow (hs->local_file, "wb");
++              if (!*fp && errno == ENOENT)
++                *fp = fopen_excl (hs->local_file, FOPEN_BIN_FLAG);
+             }
+           else
+             {
+-              *fp = fopen (hs->local_file, "wb");
++              *fp = fopen_nofollow (hs->local_file, "wb");
++              if (!*fp && errno == ENOENT)
++                *fp = fopen_excl (hs->local_file, FOPEN_BIN_FLAG);
+             }
+ 
+ #endif /* def __VMS [else] */
+--- a/src/utils.c
++++ b/src/utils.c
+@@ -837,6 +837,83 @@
+     }
+   return fopen (fname, binary ? "wb" : "w");
+ #endif /* not O_EXCL */
++}
++
++/* Open an existing regular file without allowing a symlink substitution.
++   The lstat/fstat comparison closes the race between checking the name and
++   opening it; after the descriptor is open, later pathname changes cannot
++   redirect writes through that descriptor. */
++FILE *
++fopen_nofollow (const char *fname, const char *mode)
++{
++#if !(defined(WINDOWS) || defined(__VMS))
++  struct stat name_stats, fd_stats;
++  int flags;
++  int fd;
++  FILE *fp;
++  bool truncate = false;
++
++  if (lstat (fname, &name_stats) < 0)
++    return NULL;
++  if (!S_ISREG (name_stats.st_mode))
++    {
++      errno = ELOOP;
++      return NULL;
++    }
++
++  if (mode[0] == 'a')
++    flags = O_WRONLY | O_APPEND;
++  else if (mode[0] == 'w')
++    {
++      flags = O_WRONLY;
++      truncate = true;
++    }
++  else
++    {
++      errno = EINVAL;
++      return NULL;
++    }
++# ifdef O_BINARY
++  if (strchr (mode, 'b'))
++    flags |= O_BINARY;
++# endif
++# ifdef O_NOFOLLOW
++  flags |= O_NOFOLLOW;
++# endif
++
++  fd = open (fname, flags);
++  if (fd < 0)
++    return NULL;
++  if (fstat (fd, &fd_stats) < 0)
++    {
++      int saved_errno = errno;
++      close (fd);
++      errno = saved_errno;
++      return NULL;
++    }
++  if (!S_ISREG (fd_stats.st_mode)
++      || fd_stats.st_dev != name_stats.st_dev
++      || fd_stats.st_ino != name_stats.st_ino)
++    {
++      close (fd);
++      errno = EAGAIN;
++      return NULL;
++    }
++  if (truncate && ftruncate (fd, 0) < 0)
++    {
++      int saved_errno = errno;
++      close (fd);
++      errno = saved_errno;
++      return NULL;
++    }
++
++  fp = fdopen (fd, mode);
++  if (!fp)
++    close (fd);
++  return fp;
++#else
++  return fopen (fname, mode);
++#endif
+ }
+ 
+ /* fopen_stat() assumes that file_exists_p() was called earlier.
+--- a/src/utils.h
++++ b/src/utils.h
+@@ -92,6 +92,7 @@
+ char *unique_name (const char *);
+ FILE *unique_create (const char *, bool, char **);
+ FILE *fopen_excl (const char *, int);
++FILE *fopen_nofollow (const char *, const char *);
+ FILE *fopen_stat (const char *, const char *, file_stats_t *);
+ int   open_stat  (const char *, int, mode_t, file_stats_t *);
+ char *file_merge (const char *, const char *);
