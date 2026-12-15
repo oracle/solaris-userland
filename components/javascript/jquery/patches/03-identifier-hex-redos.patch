@@ -1,0 +1,53 @@
+From 9eebfa75e2a4b5e936c0ff1e2a22a78b7be7387b Mon Sep 17 00:00:00 2001
+From: mohammed adib <adib@bugqore.com>
+Date: Tue, 18 Aug 2026 16:24:51 +0530
+Subject: [PATCH] Selector: Fix ReDoS in hex escape runs in identifier matching
+
+Upstream PR: https://github.com/jquery/jquery/pull/5904
+
+Solaris note: The package ships dist/jquery.js and dist/jquery.min.js, not
+src/selector.js. Patch dist/jquery.js here and apply the equivalent minified
+fix in patch-minified.py. Keep src/selector.js in sync for source builds.
+---
+ src/selector.js | 9 ++++++++-
+ dist/jquery.js  | 9 ++++++++-
+ 2 files changed, 16 insertions(+), 2 deletions(-)
+
+diff --git a/src/selector.js b/src/selector.js
+--- a/src/selector.js
++++ b/src/selector.js
+@@ -62,7 +62,14 @@ var i,
+ 		"loop|multiple|open|readonly|required|scoped",
+ 
+ 	// https://www.w3.org/TR/css-syntax-3/#escape-diagram
+-	escape = "\\\\[\\da-fA-F]{1,6}" + whitespace + "?|" +
++	//
++	// The hex-digit run is matched maximally (a full 6 digits, or fewer only when
++	// not followed by another hex digit) so it never gives digits back to the
++	// `[\\w-]` branch of the identifier production. Allowing that give-back let a
++	// chain of hex escapes backtrack exponentially (gh-5807 only removed the
++	// single-character `\\a` ambiguity).
++	escape = "\\\\[\\da-fA-F]{6}" + whitespace + "?|" +
++		"\\\\[\\da-fA-F]{1,5}(?![\\da-fA-F])" + whitespace + "?|" +
+ 		"\\\\[^\\da-fA-F\\r\\n\\f]",
+ 
+ 	// https://www.w3.org/TR/css-syntax-3/#ident-token-diagram
+diff --git a/dist/jquery.js b/dist/jquery.js
+--- a/dist/jquery.js
++++ b/dist/jquery.js
+@@ -675,7 +675,14 @@ var i,
+ 		"loop|multiple|open|readonly|required|scoped",
+ 
+ 	// https://www.w3.org/TR/css-syntax-3/#escape-diagram
+-	escape = "\\\\[\\da-fA-F]{1,6}" + whitespace + "?|" +
++	//
++	// The hex-digit run is matched maximally (a full 6 digits, or fewer only when
++	// not followed by another hex digit) so it never gives digits back to the
++	// `[\\w-]` branch of the identifier production. Allowing that give-back let a
++	// chain of hex escapes backtrack exponentially (gh-5807 only removed the
++	// single-character `\\a` ambiguity).
++	escape = "\\\\[\\da-fA-F]{6}" + whitespace + "?|" +
++		"\\\\[\\da-fA-F]{1,5}(?![\\da-fA-F])" + whitespace + "?|" +
+ 		"\\\\[^\\da-fA-F\\r\\n\\f]",
+ 
+ 	// https://www.w3.org/TR/css-syntax-3/#ident-token-diagram

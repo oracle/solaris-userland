@@ -1,0 +1,58 @@
+From 8bfe5c8041cc9db8053a306b5617bc774e6eb732 Mon Sep 17 00:00:00 2001
+From: mohammed adib <adib@bugqore.com>
+Date: Wed, 1 Jul 2026 12:45:37 +0530
+Subject: [PATCH] Selector: Fix quadratic backtracking in rtrimCSS whitespace
+ trimming
+
+The trailing-whitespace branch re-scanned its escape run from every start
+offset, so a long chain of escape sequences that never ends in whitespace
+caused quadratic backtracking and blocked for seconds on large selectors.
+Consume each escape as a single captured unit to keep matching linear while
+still preserving escaped trailing whitespace.
+
+Upstream PR: https://github.com/jquery/jquery/pull/5860
+
+Solaris note: The package ships dist/jquery.js and dist/jquery.min.js, not
+the module sources. Patch dist/jquery.js here and apply the equivalent
+minified fix in patch-minified.py. Keep the 3.7.1 AMD source in sync.
+---
+ src/var/rtrimCSS.js | 7 ++++++-
+ dist/jquery.js      | 7 ++++++-
+ 2 files changed, 12 insertions(+), 2 deletions(-)
+
+diff --git a/src/var/rtrimCSS.js b/src/var/rtrimCSS.js
+--- a/src/var/rtrimCSS.js
++++ b/src/var/rtrimCSS.js
+@@ -4,8 +4,13 @@ define( [
+ 
+ "use strict";
+ 
++// Leading and non-escaped trailing whitespace. Escape sequences are captured so
++// they can be preserved via a `$1` replacement, which keeps an escaped trailing
++// whitespace from being trimmed. Consuming each escape as a single unit (rather
++// than re-scanning a `(?:\\.)*` run from every offset) keeps matching linear and
++// avoids quadratic backtracking on long escape-heavy input.
+ return new RegExp(
+-	"^" + whitespace + "+|((?:^|[^\\\\])(?:\\\\.)*)" + whitespace + "+$",
++	"^" + whitespace + "+|" + whitespace + "+$|(\\\\[\\s\\S])",
+ 	"g"
+ );
+ 
+diff --git a/dist/jquery.js b/dist/jquery.js
+--- a/dist/jquery.js
++++ b/dist/jquery.js
+@@ -578,8 +578,13 @@ var whitespace = "[\\x20\\t\\r\\n\\f]";
+ var whitespace = "[\\x20\\t\\r\\n\\f]";
+ 
+ 
++// Leading and non-escaped trailing whitespace. Escape sequences are captured so
++// they can be preserved via a `$1` replacement, which keeps an escaped trailing
++// whitespace from being trimmed. Consuming each escape as a single unit (rather
++// than re-scanning a `(?:\\.)*` run from every offset) keeps matching linear and
++// avoids quadratic backtracking on long escape-heavy input.
+ var rtrimCSS = new RegExp(
+-	"^" + whitespace + "+|((?:^|[^\\\\])(?:\\\\.)*)" + whitespace + "+$",
++	"^" + whitespace + "+|" + whitespace + "+$|(\\\\[\\s\\S])",
+ 	"g"
+ );
+ 

@@ -1,0 +1,89 @@
+From dd23807d7fdd8bdb85e7a486c9ab6f2cd40fd70a Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Micha=C5=82=20Go=C5=82=C4=99biowski-Owczarek?=
+ <m.goleb@gmail.com>
+Date: Mon, 30 Mar 2026 22:20:38 +0200
+Subject: [PATCH] Selector: Fix ReDoS in identifier matching
+
+Get closer to the spec by explicitly excluding digits & hex characters from
+the non-hex-digit part of the production, also fixing ReDoS in identifier
+matching. Without this change, a long chain of hex escapes followed by an
+invalid character, e.g. in an attribute selector, led to catastrophic
+backtracking.
+
+To make the definition clearer, extract the `escape` definition.
+
+Thanks to John Herren for the report.
+
+Closes gh-5808
+Ref gh-5807
+
+Co-authored-by: Richard Gibson <richard.gibson@gmail.com>
+
+Upstream commit: https://github.com/jquery/jquery/commit/dd23807d7fdd8bdb85e7a486c9ab6f2cd40fd70a
+
+Solaris note: The package ships dist/jquery.js and dist/jquery.min.js, not
+the module sources or upstream tests. Patch dist/jquery.js here and apply
+the equivalent minified fix in patch-minified.py. Keep src/selector.js in
+sync for anyone rebuilding the distribution from module sources.
+---
+ src/selector.js       | 13 ++++++++++---
+ dist/jquery.js        | 13 ++++++++++---
+ 2 files changed, 20 insertions(+), 6 deletions(-)
+
+diff --git a/src/selector.js b/src/selector.js
+index 417b491fcd..51dcf2e791 100644
+--- a/src/selector.js
++++ b/src/selector.js
+@@ -56,14 +56,21 @@ var i,
+ 		return 0;
+ 	},
+ 
++	// Regular expressions
++
+ 	booleans = "checked|selected|async|autofocus|autoplay|controls|defer|disabled|hidden|ismap|" +
+ 		"loop|multiple|open|readonly|required|scoped",
+ 
+-	// Regular expressions
++	// https://www.w3.org/TR/css-syntax-3/#escape-diagram
++	escape = "\\\\[\\da-fA-F]{1,6}" + whitespace + "?|" +
++		"\\\\[^\\da-fA-F\\r\\n\\f]",
+ 
+ 	// https://www.w3.org/TR/css-syntax-3/#ident-token-diagram
+-	identifier = "(?:\\\\[\\da-fA-F]{1,6}" + whitespace +
+-		"?|\\\\[^\\r\\n\\f]|[\\w-]|[^\0-\\x7f])+",
++	//
++	// Note: we are not 100% aligned with the spec here; the regex
++	// below e.g. accepts leading digits. We'll consider increasing
++	// the alignment in a future major version bump.
++	identifier = "(?:" + escape + "|[\\w-]|[^\\0-\\x7f])+",
+ 
+ 	// Attribute selectors: https://www.w3.org/TR/selectors/#attribute-selectors
+ 	attributes = "\\[" + whitespace + "*(" + identifier + ")(?:" + whitespace +
+diff --git a/dist/jquery.js b/dist/jquery.js
+--- a/dist/jquery.js
++++ b/dist/jquery.js
+@@ -664,14 +664,21 @@ var i,
+ 		return 0;
+ 	},
+ 
++	// Regular expressions
++
+ 	booleans = "checked|selected|async|autofocus|autoplay|controls|defer|disabled|hidden|ismap|" +
+ 		"loop|multiple|open|readonly|required|scoped",
+ 
+-	// Regular expressions
++	// https://www.w3.org/TR/css-syntax-3/#escape-diagram
++	escape = "\\\\[\\da-fA-F]{1,6}" + whitespace + "?|" +
++		"\\\\[^\\da-fA-F\\r\\n\\f]",
+ 
+ 	// https://www.w3.org/TR/css-syntax-3/#ident-token-diagram
+-	identifier = "(?:\\\\[\\da-fA-F]{1,6}" + whitespace +
+-		"?|\\\\[^\\r\\n\\f]|[\\w-]|[^\0-\\x7f])+",
++	//
++	// Note: we are not 100% aligned with the spec here; the regex
++	// below e.g. accepts leading digits. We'll consider increasing
++	// the alignment in a future major version bump.
++	identifier = "(?:" + escape + "|[\\w-]|[^\\0-\\x7f])+",
+ 
+ 	// Attribute selectors: https://www.w3.org/TR/selectors/#attribute-selectors
+ 	attributes = "\\[" + whitespace + "*(" + identifier + ")(?:" + whitespace +

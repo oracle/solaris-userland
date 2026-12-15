@@ -1,0 +1,42 @@
+#
+# CDDL HEADER START
+#
+# The contents of this file are subject to the terms of the
+# Common Development and Distribution License (the "License").
+# You may not use this file except in compliance with the License.
+#
+# You can obtain a copy of the license at LICENSE.txt
+# or https://oss.oracle.com/licenses/.
+# See the License for the specific language governing permissions
+# and limitations under the License.
+#
+# When distributing Covered Code, include this CDDL HEADER in each
+# file and include the License file at LICENSE.txt.
+# If applicable, add the following below this CDDL HEADER, with the
+# fields enclosed by brackets "[]" replaced with your own identifying
+# information: Portions Copyright [yyyy] [name of copyright owner]
+#
+# CDDL HEADER END
+#
+# Copyright (c) 2026, Oracle and/or its affiliates.
+#
+
+set name=pkg.fmri \
+    value=pkg:/library/javascript/hammerjs@$(IPS_COMPONENT_VERSION),$(BUILD_VERSION)
+set name=pkg.summary value="JavaScript touch gesture library"
+set name=pkg.description \
+    value="Hammer.js recognizes touch, mouse, and pointer gestures in browser applications."
+set name=com.oracle.info.baid value=$(COMPONENT_BAID)
+set name=com.oracle.info.description value="Hammer.js touch gesture library"
+set name=info.classification \
+    value="org.opensolaris.category.2008:Development/Other Languages"
+set name=info.source-url value=$(COMPONENT_ARCHIVE_URL)
+set name=info.upstream-url value=$(COMPONENT_PROJECT_URL)
+set name=org.opensolaris.arc-caseid value=PSARC/2026/093
+set name=org.opensolaris.consolidation value=$(CONSOLIDATION)
+file hammer.js \
+    path=usr/share/lib/javascript/hammerjs/$(COMPONENT_VERSION)/hammer.js
+file hammer.min.js \
+    path=usr/share/lib/javascript/hammerjs/$(COMPONENT_VERSION)/hammer.min.js
+link path=usr/share/lib/javascript/hammerjs/latest target=$(COMPONENT_VERSION)
+license LICENSE.md license=MIT
