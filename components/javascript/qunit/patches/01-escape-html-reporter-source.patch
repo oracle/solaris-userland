@@ -1,0 +1,30 @@
+From: Shlomi Fish <shlomif@shlomifish.org>
+Subject: HTML Reporter: Fix an unescaped details.source.
+
+https://github.com/qunitjs/qunit/commit/d57f61d129729330886a3cd82967878e81e48e2d
+
+Escape test source details before inserting them into the report's HTML.
+Apply the same fix to the prebuilt bundle used by the package.
+
+--- a/reporter/html.js
++++ b/reporter/html.js
+@@ -784,7 +784,7 @@
+ 	// Show the source of the test when showing assertions
+ 	if ( details.source ) {
+ 		sourceName = document.createElement( "p" );
+-		sourceName.innerHTML = "<strong>Source: </strong>" + details.source;
++		sourceName.innerHTML = "<strong>Source: </strong>" + escapeText( details.source );
+ 		addClass( sourceName, "qunit-source" );
+ 		if ( bad === 0 ) {
+ 			addClass( sourceName, "qunit-collapsed" );
+--- a/qunit/qunit.js
++++ b/qunit/qunit.js
+@@ -3140,7 +3140,7 @@
+ 	// Show the source of the test when showing assertions
+ 	if ( details.source ) {
+ 		sourceName = document.createElement( "p" );
+-		sourceName.innerHTML = "<strong>Source: </strong>" + details.source;
++		sourceName.innerHTML = "<strong>Source: </strong>" + escapeText( details.source );
+ 		addClass( sourceName, "qunit-source" );
+ 		if ( bad === 0 ) {
+ 			addClass( sourceName, "qunit-collapsed" );
