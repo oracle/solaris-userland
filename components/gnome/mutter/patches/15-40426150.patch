@@ -1,0 +1,334 @@
+Mutter 3.34 began treating a queued bell sound as successful playback.
+If libcanberra cannot play the sound, terminal bells can stay silent
+in VNC sessions. Restore the XKB bell on the original device when
+playback fails and the user has enabled the audible bell.
+
+Origin: In-house
+
+--- a/src/core/meta-sound-player.c
++++ b/src/core/meta-sound-player.c
+@@ -23,7 +23,7 @@
+ #include <canberra.h>
+ #endif
+ 
+-#include "meta/meta-sound-player.h"
++#include "core/meta-sound-player-private.h"
+ 
+ #define EVENT_SOUNDS_KEY "event-sounds"
+ #define THEME_NAME_KEY   "theme-name"
+@@ -47,6 +47,7 @@
+ struct _MetaPlayRequest
+ {
+   ca_proplist *props;
++  GTask *result;
+   uint32_t id;
+   gulong cancel_id;
+   GCancellable *cancellable;
+@@ -136,11 +137,41 @@
+   meta_play_request_free (req);
+ }
+ 
++/* libcanberra may finish before ca_context_play_full() returns. Only
++ * the task passes to the callback. Its completion runs on the main loop.
++ */
++static void
++bell_playback_done (ca_context *context,
++                    uint32_t    id,
++                    int         error_code,
++                    gpointer    user_data)
++{
++  GTask *result = user_data;
++
++  g_task_return_boolean (result, error_code == CA_SUCCESS ||
++                                 error_code == CA_ERROR_CANCELED ||
++                                 error_code == CA_ERROR_DESTROYED);
++  g_object_unref (result);
++}
++
+ static void
+ play_sound (MetaPlayRequest *req,
+             MetaSoundPlayer *player)
+ {
+   req->id = player->id_pool++;
++
++  if (req->result)
++    {
++      GTask *result = req->result;
++      int ret;
++
++      ret = ca_context_play_full (player->context, req->id, req->props,
++                                  bell_playback_done, result);
++      if (ret != CA_SUCCESS)
++        bell_playback_done (player->context, req->id, ret, result);
++      meta_play_request_free (req);
++      return;
++    }
+ 
+   if (ca_context_play_full (player->context, req->id, req->props,
+                             finish_cb, req) != CA_SUCCESS)
+@@ -240,6 +271,46 @@
+ #endif
+ }
+ 
++
++void
++meta_sound_player_play_from_theme_full (MetaSoundPlayer *player,
++                                        const char      *name,
++                                        const char      *description,
++                                        GCancellable    *cancellable,
++                                        GTask           *result)
++{
++#ifdef HAVE_SOUND_PLAYER
++  MetaPlayRequest *req;
++  ca_proplist *props;
++
++  g_return_if_fail (META_IS_SOUND_PLAYER (player));
++  g_return_if_fail (name != NULL);
++  g_return_if_fail (!cancellable || G_IS_CANCELLABLE (cancellable));
++
++  g_return_if_fail (!result || !cancellable);
++
++  if (!player->context || ca_proplist_create (&props) != CA_SUCCESS)
++    {
++      if (result)
++        g_task_return_boolean (result, FALSE);
++      return;
++    }
++  build_ca_proplist (props, CA_PROP_EVENT_ID, name, description);
++
++  if (g_strv_contains (cache_allow_list, name))
++    ca_proplist_sets (props, CA_PROP_CANBERRA_CACHE_CONTROL, "permanent");
++  else
++    ca_proplist_sets (props, CA_PROP_CANBERRA_CACHE_CONTROL, "volatile");
++
++  req = meta_play_request_new (player, props, cancellable);
++  if (result)
++    req->result = g_object_ref (result);
++  g_thread_pool_push (player->queue, req, NULL);
++#else
++  if (result)
++    g_task_return_boolean (result, FALSE);
++#endif
++}
+ 
+ /**
+  * meta_sound_player_play_from_theme:
+@@ -256,25 +327,8 @@
+                                    const char      *description,
+                                    GCancellable    *cancellable)
+ {
+-#ifdef HAVE_SOUND_PLAYER
+-  MetaPlayRequest *req;
+-  ca_proplist *props;
+-
+-  g_return_if_fail (META_IS_SOUND_PLAYER (player));
+-  g_return_if_fail (name != NULL);
+-  g_return_if_fail (!cancellable || G_IS_CANCELLABLE (cancellable));
+-
+-  ca_proplist_create (&props);
+-  build_ca_proplist (props, CA_PROP_EVENT_ID, name, description);
+-
+-  if (g_strv_contains (cache_allow_list, name))
+-    ca_proplist_sets (props, CA_PROP_CANBERRA_CACHE_CONTROL, "permanent");
+-  else
+-    ca_proplist_sets (props, CA_PROP_CANBERRA_CACHE_CONTROL, "volatile");
+-
+-  req = meta_play_request_new (player, props, cancellable);
+-  g_thread_pool_push (player->queue, req, NULL);
+-#endif
++  meta_sound_player_play_from_theme_full (player, name, description,
++                                        cancellable, NULL);
+ }
+ 
+ /**
+--- /dev/null
++++ b/src/core/meta-sound-player-private.h
+@@ -0,0 +1,28 @@
++/*
++ * Copyright (C) 2018 Red Hat
++ *
++ * This program is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU General Public License as
++ * published by the Free Software Foundation; either version 2 of the
++ * License, or (at your option) any later version.
++ *
++ * This program is distributed in the hope that it will be useful, but
++ * WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program; if not, see <http://www.gnu.org/licenses/>.
++ *
++ * Author: Carlos Garnacho <carlosg@gnome.org>
++ */
++
++#pragma once
++
++#include "meta/meta-sound-player.h"
++
++void meta_sound_player_play_from_theme_full (MetaSoundPlayer *player,
++                                            const char      *name,
++                                            const char      *description,
++                                            GCancellable    *cancellable,
++                                            GTask           *result);
+--- a/src/core/bell.c
++++ b/src/core/bell.c
+@@ -49,6 +49,7 @@
+ #include "config.h"
+ 
+ #include "core/bell.h"
++#include "core/meta-sound-player-private.h"
+ 
+ #include "compositor/compositor-private.h"
+ #include "core/util-private.h"
+@@ -181,30 +182,18 @@
+     }
+ }
+ 
+-static gboolean
+-bell_audible_notify (MetaDisplay *display,
+-                     MetaWindow  *window)
++void
++meta_bell_notify (MetaDisplay *display,
++                  MetaWindow  *window,
++                  GTask       *result)
+ {
+-  MetaSoundPlayer *player;
+-
+-  player = meta_display_get_sound_player (display);
+-  meta_sound_player_play_from_theme (player,
+-                                     "bell-window-system",
+-                                     _("Bell event"),
+-                                     NULL);
+-  return TRUE;
+-}
+-
+-gboolean
+-meta_bell_notify (MetaDisplay *display,
+-                  MetaWindow  *window)
+-{
+-  /* flash something */
+   if (meta_prefs_get_visual_bell ())
+     bell_visual_notify (display, window);
+ 
+   if (meta_prefs_bell_is_audible ())
+-    return bell_audible_notify (display, window);
+-
+-  return TRUE;
++    meta_sound_player_play_from_theme_full (meta_display_get_sound_player (display),
++                                            "bell-window-system", _("Bell event"),
++                                            NULL, result);
++  else if (result)
++    g_task_return_boolean (result, TRUE);
+ }
+--- a/src/core/bell.h
++++ b/src/core/bell.h
+@@ -34,10 +34,11 @@
+  * meta_bell_notify:
+  * @display: The display the bell event came in on
+  * @window: The window the bell event was received on
++ * @result: (nullable): completes with FALSE when a fallback bell is needed
+  *
+  * Gives the user some kind of aural or visual feedback, such as a bell sound
+  * or flash. What type of feedback is invoked depends on the configuration.
+- * If the aural feedback could not be invoked, FALSE is returned.
+  */
+-gboolean meta_bell_notify (MetaDisplay *display,
+-                           MetaWindow  *window);
++void meta_bell_notify (MetaDisplay *display,
++                       MetaWindow  *window,
++                       GTask       *result);
+--- a/src/backends/native/meta-seat-native.c
++++ b/src/backends/native/meta-seat-native.c
+@@ -265,7 +265,7 @@
+   MetaContext *context = meta_backend_get_context (seat_native->backend);
+   MetaDisplay *display = meta_context_get_display (context);
+ 
+-  meta_bell_notify (display, NULL);
++  meta_bell_notify (display, NULL, NULL);
+ }
+ 
+ static ClutterKeymap *
+--- a/src/backends/x11/meta-seat-x11.c
++++ b/src/backends/x11/meta-seat-x11.c
+@@ -1617,7 +1617,7 @@
+   MetaContext *context = meta_backend_get_context (seat_x11->backend);
+   MetaDisplay *display = meta_context_get_display (context);
+ 
+-  meta_bell_notify (display, NULL);
++  meta_bell_notify (display, NULL, NULL);
+ }
+ 
+ static ClutterKeymap *
+--- a/src/wayland/meta-wayland-gtk-shell.c
++++ b/src/wayland/meta-wayland-gtk-shell.c
+@@ -526,11 +526,11 @@
+       if (!window)
+         return;
+ 
+-      meta_bell_notify (display, window);
++      meta_bell_notify (display, window, NULL);
+     }
+   else
+     {
+-      meta_bell_notify (display, NULL);
++      meta_bell_notify (display, NULL, NULL);
+     }
+ }
+ 
+--- a/src/x11/events.c
++++ b/src/x11/events.c
+@@ -1241,12 +1241,28 @@
+ }
+ 
+ static void
++bell_played (GObject      *source,
++             GAsyncResult *result,
++             gpointer      user_data)
++{
++  MetaX11Display *x11_display = META_X11_DISPLAY (source);
++  GTask *task = G_TASK (result);
++  XkbBellNotifyEvent *bell = g_task_get_task_data (task);
++
++  if (!g_task_propagate_boolean (task, NULL) &&
++      !x11_display->closing && meta_prefs_bell_is_audible ())
++    XkbForceDeviceBell (x11_display->xdisplay, bell->device, bell->bell_class,
++                        bell->bell_id, bell->percent);
++}
++
++static void
+ notify_bell (MetaX11Display *x11_display,
+              XkbAnyEvent    *xkb_ev)
+ {
+   MetaDisplay *display = x11_display->display;
+   XkbBellNotifyEvent *xkb_bell_event = (XkbBellNotifyEvent*) xkb_ev;
+   MetaWindow *window;
++  g_autoptr (GTask) result = NULL;
+ 
+   window = meta_x11_display_lookup_x_window (x11_display,
+                                              xkb_bell_event->window);
+@@ -1254,16 +1270,13 @@
+     window = display->focus_window;
+ 
+   x11_display->last_bell_time = xkb_ev->time;
+-  if (!meta_bell_notify (display, window) &&
+-      meta_prefs_bell_is_audible ())
+-    {
+-      /* Force a classic bell if the libcanberra bell failed. */
+-      XkbForceDeviceBell (x11_display->xdisplay,
+-                          xkb_bell_event->device,
+-                          xkb_bell_event->bell_class,
+-                          xkb_bell_event->bell_id,
+-                          xkb_bell_event->percent);
+-    }
++  if (meta_prefs_bell_is_audible ())
++    {
++      result = g_task_new (x11_display, NULL, bell_played, NULL);
++      g_task_set_task_data (result, g_memdup2 (xkb_bell_event, sizeof *xkb_bell_event),
++                            g_free);
++    }
++  meta_bell_notify (display, window, result);
+ }
+ 
+ static void
