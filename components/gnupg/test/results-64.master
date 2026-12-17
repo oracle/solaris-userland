@@ -22,9 +22,10 @@ PASS: t-ccparray
 PASS: t-recsel
 PASS: t-w32-cmdline
 PASS: t-exechelp
+PASS: t-kem
 PASS: t-exectool
 ===================
-All 21 tests passed
+All 22 tests passed
 ===================
 PASS: t-rmd160
 can't allocate lock for '$(SOURCE_DIR)/g10/t-keydb-keyring.kbx'
@@ -133,6 +134,20 @@ Checking encryption using DSA
 Checking encryption using DSA and a specific cipher algorithm 
     > IDEA ........ 3DES ........ CAST5 ........ BLOWFISH ........ AES ........ AES192 ........ AES256 ........ TWOFISH ........ CAMELLIA128 ........ CAMELLIA192 ........ CAMELLIA256 ........ <  
 PASS: <standard>tests/openpgp/encrypt-dsa.scm 
+Importing public PQC keys. 
+Importing secret PQC keys. 
+Checking encryption using Kyber keys 
+    > pqc-sample-1 pqc-sample-2 pqc-sample-3 pqc-sample-4 pqc-sample-5 <  
+Checking encryption using Kyber keys with AES128, AES192, and AES256 
+    > aes128 aes192 aes256 <  
+PASS: <standard>tests/openpgp/encrypt-kyber.scm 
+Importing public MLK key. 
+Importing secret MLK keys. 
+Checking encryption using MLK subkeys 
+    > 3838F412C21DF580! 175BCF4EA2AC9C2C! D56E2B801D217D01! B416466A0828115F! <  
+Checking decryption of supplied MLK messages 
+    > pqc-mlk1024_np521.enc.asc pqc-mlk768_np384.enc.asc pqc-mlk1024_bp512.enc.asc pqc-mlk768_bp384.enc.asc <  
+PASS: <standard>tests/openpgp/encrypt-mlk.scm 
 Checking encryption using a specific compression algorithm 
     > Uncompressed ........ ZIP ........ ZLIB ........ BZIP2 ........ <  
 PASS: <standard>tests/openpgp/compression.scm 
@@ -310,7 +325,7 @@ Checking that we get an error revoking a non-existent user ID.
 Checking that we get an error revoking the last valid user ID. 
 Checking that we can change the expiration time. 
 Checking that we can add subkeys... 
-    > () (- - -) (default default never) (rsa sign auth encr seconds=600) (rsa auth,encr 2) (rsa sign 2038-01-01) (rsa sign 20380101T115500) (rsa sign 2d) (rsa1024 sign 2w) (rsa2048 encr 2m) (rsa4096 sign,auth 2y) (future-default) <  
+    > () (- - -) (default default never) (rsa sign auth encr seconds=600) (rsa auth,encr 2) (rsa sign 2105-01-01) (rsa sign 21050101T115500) (rsa sign 2d) (rsa1024 sign 2w) (rsa2048 encr 2m) (rsa4096 sign,auth 2y) (future-default) <  
 PASS: <standard>tests/openpgp/quick-key-manipulation.scm 
 Checking key selection 
     > 5 4 4 3 4 3 3 2 4 3 3 2 3 2 2 1 4 3 3 2 3 2 2 1 3 2 2 1 2 1 1 <  
@@ -338,8 +353,11 @@ PASS: <standard>tests/openpgp/issue2929.scm
 Checking invocation with invalid file descriptors (issue2941). 
     > status-fd attribute-fd logger-fd override-session-key-fd passphrase-fd command-fd <  
 PASS: <standard>tests/openpgp/issue2941.scm 
+Checking that a too large signature is detected. 
+PASS: <standard>tests/openpgp/issue8049.scm 
+PASS: <standard>tests/openpgp/issue8469.scm 
 =================== 
-63 tests run, 63 succeeded, 0 failed, 0 failed expectedly, 0 succeeded unexpectedly, 0 skipped. 
+67 tests run, 67 succeeded, 0 failed, 0 failed expectedly, 0 succeeded unexpectedly, 0 skipped. 
 =================== 
 LC_ALL=C EXEEXT= PATH="../gpgscm:/usr/bin:/usr/gnu/bin" abs_top_srcdir="$(SOURCE_DIR)" objdir="$(@D)" GNUPG_BUILD_ROOT="$(@D)" GNUPG_IN_TEST_SUITE=fact GPGSCM_PATH="$(SOURCE_DIR)/tests/gpgscm" $(@D)/tests/gpgscm/gpgscm \
   $(SOURCE_DIR)/tests/cms/run-tests.scm  

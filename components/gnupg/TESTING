@@ -1,0 +1,50 @@
+Additional installed-package smoke tests
+=======================================
+
+Run these checks on a test machine after installing the updated crypto/gnupg
+package. Unlike gmake test, these exercise the installed commands and libraries.
+Use an ordinary user and an isolated keyring; no existing keys are needed.
+
+Check that the installed commands report the expected GnuPG version:
+
+    /usr/bin/gpg --version
+    /usr/bin/gpgsm --version
+    /usr/bin/gpgtar --version
+
+Run the following in a POSIX shell. Each command must succeed. Both cmp commands
+should produce no output. An empty key listing from gpgsm is expected.
+
+    (
+        set -eu
+        umask 077
+        work=$(/usr/bin/mktemp -d "${TMPDIR:-/tmp}/gnupg-smoke.XXXXXX")
+        GNUPGHOME="$work/home"
+        export GNUPGHOME
+        mkdir -m 700 "$GNUPGHOME" "$work/in" "$work/out"
+        cd "$work"
+
+        printf 'GnuPG installed-package smoke test\n' > in/message
+        /usr/bin/gpg --batch --pinentry-mode loopback --passphrase solaris-test \
+            --output encrypted --symmetric in/message
+        /usr/bin/gpg --batch --pinentry-mode loopback --passphrase solaris-test \
+            --output recovered --decrypt encrypted
+        /usr/bin/cmp in/message recovered
+
+        /usr/bin/gpgsm --batch --list-keys
+
+        /usr/bin/gpgtar --create --output plain.tar in/message
+        /usr/bin/gpgtar --extract --directory out plain.tar
+        /usr/bin/cmp in/message out/in/message
+
+        /usr/bin/gpgconf --kill all
+        printf 'Smoke tests passed; retained files: %s\n' "$work"
+    )
+
+This checks an OpenPGP symmetric encryption/decryption round trip, basic S/MIME
+keyring access, and an archive creation/extraction round trip. Remove the printed
+temporary directory when it is no longer needed. If a check fails, retain its
+output and temporary files for investigation.
+
+These are basic packaging/runtime checks. They do not reproduce the short S/MIME
+authentication-tag or unsafe archive-extraction defects, and do not test
+interoperability with older clients.
