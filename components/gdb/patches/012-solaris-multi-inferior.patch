@@ -1,0 +1,393 @@
+Restore starting and attaching multiple Solaris inferiors with GDB 18.
+
+GDB 17 introduced per-inferior target stacks and made process targets
+non-shareable by default. The synchronous Solaris procfs backend uses
+one target instance per inferior. Reuse the native target when available
+and allocate separate instances when starting or attaching additional
+inferiors.
+
+Solaris procfs attach collects the initial stop itself. Skip the generic
+post-attach wait. When GDB polls the targets for later execution events,
+only report stops for the inferior that was resumed. Reap child processes
+by PID so a wait cannot consume another inferior's exit status.
+
+The upstream multi-exit and multi-kill tests require asynchronous
+resumption across targets. Keep coverage for synchronous targets with a
+test that starts, resumes, and restarts inferiors independently.
+
+--- gdb-18.1/gdb/procfs.c
++++ gdb-18.1/gdb/procfs.c
+@@ -95,6 +95,12 @@
+ class procfs_target final : public inf_child_target
+ {
+ public:
++  explicit procfs_target (bool heap_allocated = false)
++    : m_heap_allocated (heap_allocated)
++  {}
++
++  void close () override;
++
+   void create_inferior (const char *, const std::string &,
+ 			char **, int) override;
+ 
+@@ -103,6 +109,8 @@
+   void mourn_inferior () override;
+ 
+   void attach (const char *, int) override;
++  bool attach_no_wait () override
++  { return true; }
+   void detach (inferior *inf, int) override;
+ 
+   void resume (ptid_t, int, enum gdb_signal) override;
+@@ -160,10 +168,40 @@
+   std::vector<CORE_ADDR> stopped_data_addresses () override;
+ 
+   void procfs_init_inferior (int pid);
++
++private:
++  procfs_target *target_for_inferior (inferior *inf);
++  void do_attach (ptid_t ptid);
++
++  bool m_heap_allocated;
++  bool m_wait_pending = false;
+ };
+ 
+ static procfs_target the_procfs_target;
+ 
++void
++procfs_target::close ()
++{
++  if (m_heap_allocated)
++    delete this;
++  else
++    {
++      m_wait_pending = false;
++      inf_child_target::close ();
++    }
++}
++
++procfs_target *
++procfs_target::target_for_inferior (inferior *inf)
++{
++  /* Each synchronous procfs target handles one inferior.  */
++  for (inferior *other : all_inferiors ())
++    if (other != inf && other->target_is_pushed (this))
++      return new procfs_target (true);
++
++  return this;
++}
++
+ #if PR_MODEL_NATIVE == PR_MODEL_LP64
+ /* When GDB is built as 64-bit application on Solaris, the auxv data
+    is presented in 64-bit format.  We need to provide a custom parser
+@@ -1301,7 +1339,7 @@
+ 
+   /* The pointer is just a type alias.  */
+   get_last_target_status (&wait_target, &wait_ptid, &wait_status);
+-  if (wait_target == &the_procfs_target
++  if (wait_target == current_inferior ()->process_target ()
+       && wait_ptid == inferior_ptid
+       && wait_status.kind () == TARGET_WAITKIND_STOPPED
+       && wait_status.sig () == gdb_signal_from_host (signo)
+@@ -1690,7 +1728,6 @@
+ /* Here are all of the gdb target vector functions and their
+    friends.  */
+ 
+-static void do_attach (ptid_t ptid);
+ static void do_detach ();
+ static void proc_trace_syscalls_1 (procinfo *pi, int syscallnum,
+ 				   int entry_or_exit, int mode, int from_tty);
+@@ -1758,18 +1795,20 @@
+   if (pid == getpid ())
+     error (_("Attaching GDB to itself is not a good idea..."));
+ 
+-  /* Push the target if needed, ensure it gets un-pushed it if attach fails.  */
+   inferior *inf = current_inferior ();
++  procfs_target *target = target_for_inferior (inf);
++
++  /* Push the target if needed, ensure it gets un-pushed if attach fails.  */
+   target_unpush_up unpusher;
+-  if (!inf->target_is_pushed (this))
++  if (!inf->target_is_pushed (target))
+     {
+-      inf->push_target (this);
+-      unpusher.reset (this);
++      inf->push_target (target);
++      unpusher.reset (target);
+     }
+ 
+   target_announce_attach (from_tty, pid);
+ 
+-  do_attach (ptid_t (pid));
++  target->do_attach (ptid_t (pid));
+ 
+   /* Everything went fine, keep the target pushed.  */
+   unpusher.release ();
+@@ -1787,8 +1826,8 @@
+   maybe_unpush_target ();
+ }
+ 
+-static void
+-do_attach (ptid_t ptid)
++void
++procfs_target::do_attach (ptid_t ptid)
+ {
+   procinfo *pi;
+   struct inferior *inf;
+@@ -1856,7 +1895,7 @@
+ 
+   /* Add it to gdb's thread list.  */
+   ptid = ptid_t (pi->pid, lwpid, 0);
+-  thread_info *thr = add_thread (&the_procfs_target, ptid);
++  thread_info *thr = add_thread (this, ptid);
+   switch_to_thread (thr);
+ }
+ 
+@@ -2021,6 +2060,16 @@
+   ptid_t    retval, temp_ptid;
+   int       why, what, flags;
+   int       retry = 0;
++  inferior *inf = current_inferior ();
++
++  /* GDB may poll a different inferior's target first.  Only report a
++     stop after resuming this inferior or during initial startup.  */
++  if (!m_wait_pending && !inf->starting_up)
++    {
++      status->set_ignore ();
++      return minus_one_ptid;
++    }
++  m_wait_pending = false;
+ 
+ wait_again:
+ 
+@@ -2030,8 +2079,6 @@
+ 
+   /* Find procinfo for main process.  */
+ 
+-  /* procfs_target currently only supports one inferior.  */
+-  inferior *inf = current_inferior ();
+ 
+   pi = find_procinfo_or_die (inf->pid, 0);
+   if (pi)
+@@ -2058,15 +2105,9 @@
+ 
+ 	      /* /proc file not found; presumably child has terminated.  Wait
+ 		 for the child's exit.  */
+-	      wait_retval = gdb::wait (&wstat);
+-
+-	      /* Wrong child?  */
+-	      if (wait_retval != inf->pid)
+-		error (_("procfs: couldn't stop "
+-			 "process %d: wait returned %d."),
+-		       inf->pid, wait_retval);
+-	      /* FIXME: might I not just use waitpid?
+-		 Or try find_procinfo to see if I know about this child?  */
++	      wait_retval = gdb::waitpid (inf->pid, &wstat, 0);
++	      if (wait_retval == -1)
++		perror_with_name (_("procfs: waitpid"));
+ 	      retval = ptid_t (wait_retval);
+ 	    }
+ 	  else if (errno == EINTR)
+@@ -2145,19 +2186,9 @@
+ 		      }
+ 		    else
+ 		      {
+-			int temp = gdb::wait (&wstat);
+-
+-			/* FIXME: shouldn't I make sure I get the right
+-			   event from the right process?  If (for
+-			   instance) I have killed an earlier inferior
+-			   process but failed to clean up after it
+-			   somehow, I could get its termination event
+-			   here.  */
+-
+-			/* If wait returns -1, that's what we return
+-			   to GDB.  */
+-			if (temp < 0)
+-			  retval = ptid_t (temp);
++			int temp = gdb::waitpid (inf->pid, &wstat, 0);
++			if (temp == -1)
++			  perror_with_name (_("procfs: waitpid"));
+ 		      }
+ 		  }
+ 		else
+@@ -2496,6 +2527,7 @@
+   procinfo *pi = find_procinfo_or_die (inferior_ptid.pid (), 0);
+ 
+   proc_resume (pi, scope_ptid, step, signo);
++  m_wait_pending = true;
+ }
+ 
+ /* Set up to trace signals in the child process.  */
+@@ -2540,26 +2572,15 @@
+ static void
+ unconditionally_kill_inferior (procinfo *pi)
+ {
+-  int parent_pid;
+-
+-  parent_pid = proc_parent_pid (pi);
++  int pid = pi->pid;
++  int parent_pid = proc_parent_pid (pi);
+   if (!proc_kill (pi, SIGKILL))
+     proc_error (pi, "unconditionally_kill, proc_kill", __LINE__);
+   destroy_procinfo (pi);
+ 
+   /* If pi is GDB's child, wait for it to die.  */
+   if (parent_pid == getpid ())
+-    /* FIXME: should we use waitpid to make sure we get the right event?
+-       Should we check the returned event?  */
+-    {
+-#if 0
+-      int status, ret;
+-
+-      ret = gdb::waitpid (pi->pid, &status, 0);
+-#else
+-      gdb::wait (NULL);
+-#endif
+-    }
++    gdb::waitpid (pid, NULL, 0);
+ }
+ 
+ /* We're done debugging it, and we want it to go away.  Then we want
+@@ -2831,19 +2852,25 @@
+     }
+ 
+   inferior *inf = current_inferior ();
+-  if (!inf->target_is_pushed (this))
+-    inf->push_target (this);
++  procfs_target *target = target_for_inferior (inf);
++  target_unpush_up unpusher;
++  if (!inf->target_is_pushed (target))
++    {
++      inf->push_target (target);
++      unpusher.reset (target);
++    }
+ 
+   pid = fork_inferior (exec_file, allargs, env, procfs_set_exec_trap,
+ 		       NULL, procfs_pre_trace, shell_file, NULL);
++  unpusher.release ();
+ 
+   /* We have something that executes now.  We'll be running through
+      the shell at this point (if startup-with-shell is true), but the
+      pid shouldn't change.  */
+-  thread_info *thr = add_thread_silent (this, ptid_t (pid));
++  thread_info *thr = add_thread_silent (target, ptid_t (pid));
+   switch_to_thread (thr);
+ 
+-  procfs_init_inferior (pid);
++  target->procfs_init_inferior (pid);
+ }
+ 
+ /* Callback for update_thread_list.  Calls "add_thread".  */
+@@ -2851,11 +2878,12 @@
+ static int
+ procfs_notice_thread (procinfo *pi, procinfo *thread, void *ptr)
+ {
++  procfs_target *target = static_cast<procfs_target *> (ptr);
+   ptid_t gdb_threadid = ptid_t (pi->pid, thread->tid, 0);
+ 
+-  thread_info *thr = the_procfs_target.find_thread (gdb_threadid);
++  thread_info *thr = target->find_thread (gdb_threadid);
+   if (thr == NULL || thr->state () == THREAD_EXITED)
+-    add_thread (&the_procfs_target, gdb_threadid);
++    add_thread (target, gdb_threadid);
+ 
+   return 0;
+ }
+@@ -2873,7 +2901,7 @@
+   /* Find procinfo for main process.  */
+   pi = find_procinfo_or_die (inferior_ptid.pid (), 0);
+   proc_update_threads (pi);
+-  proc_iterate_over_threads (pi, procfs_notice_thread, NULL);
++  proc_iterate_over_threads (pi, procfs_notice_thread, this);
+ }
+ 
+ /* Return true if the thread is still 'alive'.  This guy doesn't
+@@ -3458,7 +3486,8 @@
+ ptid_t
+ procfs_first_available (void)
+ {
+-  return ptid_t (procinfo_list ? procinfo_list->pid : -1);
++  procinfo *pi = find_procinfo (current_inferior ()->pid, 0);
++  return ptid_t (pi != nullptr ? pi->pid : -1);
+ }
+ 
+ /* ===================  GCORE .NOTE "MODULE" =================== */
+@@ -3468,7 +3497,8 @@
+ 			    gdb::unique_xmalloc_ptr<char> &note_data,
+ 			    int *note_size, enum gdb_signal stop_signal)
+ {
+-  struct regcache *regcache = get_thread_regcache (&the_procfs_target, ptid);
++  struct regcache *regcache
++    = get_thread_regcache (current_inferior ()->process_target (), ptid);
+   gdb_gregset_t gregs;
+   gdb_fpregset_t fpregs;
+   unsigned long merged_pid;
+--- gdb-18.1/gdb/testsuite/gdb.multi/multi-exit.exp
++++ gdb-18.1/gdb/testsuite/gdb.multi/multi-exit.exp
+@@ -26,7 +26,7 @@
+ 
+ require allow_multi_inferior_tests
+ 
+-require !use_gdb_stub
++require !use_gdb_stub supports_target_async
+ 
+ if {[build_executable "failed to prepare" $testfile $srcfile]} {
+     return
+--- gdb-18.1/gdb/testsuite/gdb.multi/multi-kill.exp
++++ gdb-18.1/gdb/testsuite/gdb.multi/multi-kill.exp
+@@ -26,7 +26,7 @@
+ 
+ require allow_multi_inferior_tests
+ 
+-require !use_gdb_stub
++require !use_gdb_stub supports_target_async
+ 
+ if {[build_executable "failed to prepare" $testfile $srcfile {debug}]} {
+     return
+--- /dev/null
++++ gdb-18.1/gdb/testsuite/gdb.multi/multi-start.exp
+@@ -0,0 +1,43 @@
++# This testcase is part of GDB, the GNU debugger.
++
++# Copyright 2026 Free Software Foundation, Inc.
++
++# This program is free software; you can redistribute it and/or modify
++# it under the terms of the GNU General Public License as published by
++# the Free Software Foundation; either version 3 of the License, or
++# (at your option) any later version.
++#
++# This program is distributed in the hope that it will be useful,
++# but WITHOUT ANY WARRANTY; without even the implied warranty of
++# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++# GNU General Public License for more details.
++#
++# You should have received a copy of the GNU General Public License
++# along with this program.  If not, see <http://www.gnu.org/licenses/>.
++
++# Exercise multiple inferiors without requiring asynchronous execution.
++
++standard_testfile multi-exit.c
++
++require allow_multi_inferior_tests target_can_use_run_cmd
++
++if {[prepare_for_testing "failed to prepare" $testfile $srcfile]} {
++    return
++}
++
++if {![runto_main]} {
++    return
++}
++
++gdb_test "add-inferior -exec $binfile" "Added inferior 2.*" "add second inferior"
++gdb_test "inferior 2" "Switching to inferior 2.*"
++
++# Recreate the second inferior while the first remains stopped.
++foreach_with_prefix attempt {1 2} {
++    gdb_test "start" {.*[Bb]reakpoint [0-9.]+, main \(\) at .*} "start inferior 2"
++    gdb_continue_to_end "inferior 2" continue 1
++}
++
++gdb_test "inferior 1" "Switching to inferior 1.*"
++gdb_test "backtrace" "#0 .*main .*"
++gdb_continue_to_end "inferior 1" continue 1

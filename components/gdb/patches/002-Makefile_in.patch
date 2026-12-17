@@ -1,7 +1,7 @@
 # Solaris-specific patch.  Not appropriate for upstream.
 
---- gdb-15.1/gdb/Makefile.in
-+++ gdb-15.1/gdb/Makefile.in
+--- gdb-18.1/gdb/Makefile.in
++++ gdb-18.1/gdb/Makefile.in
 @@ -187,7 +187,7 @@ LIBDECNUMBER_CFLAGS = -I$(LIBDECNUMBER_D
  # Where is the READLINE library?  Typically in ../readline/readline.
  READLINE_DIR = ../readline/readline
@@ -11,7 +11,7 @@
  READLINE_DEPS = @READLINE_DEPS@
  READLINE_CFLAGS = @READLINE_CFLAGS@
  
-@@ -230,7 +230,7 @@ DEBUGINFOD_LIBS = @DEBUGINFOD_LIBS@
+@@ -226,7 +226,7 @@ DEBUGINFOD_LIBS = @DEBUGINFOD_LIBS@
  AMD_DBGAPI_CFLAGS = @AMD_DBGAPI_CFLAGS@
  AMD_DBGAPI_LIBS = @AMD_DBGAPI_LIBS@
  
@@ -20,7 +20,7 @@
  
  # Where is the INTL library?  Typically in ../intl.
  INTL = @LIBINTL@
-@@ -583,7 +583,7 @@ SUBDIR_GDBTK_CFLAGS = -DGDBTK
+@@ -578,7 +578,7 @@ SUBDIR_GDBTK_CFLAGS= -DGDBTK -D@TCL_PLAT
  CONFIG_OBS = @CONFIG_OBS@
  CONFIG_SRCS = @CONFIG_SRCS@
  CONFIG_DEPS = @CONFIG_DEPS@
@@ -29,9 +29,9 @@
  ENABLE_CFLAGS = @ENABLE_CFLAGS@
  CONFIG_ALL = @CONFIG_ALL@
  CONFIG_CLEAN = @CONFIG_CLEAN@
-@@ -1898,7 +1898,7 @@ $(SUBDIR_MI_OBS) \
+@@ -2047,7 +2047,7 @@ $(SUBDIR_MI_OBS) \
  	$(SUBDIR_TARGET_OBS) \
- 	$(SUBDIR_GCC_COMPILE_OBS)
+ 	$(FORMAT_OBS)
  
 -SUBDIRS = doc @subdirs@ data-directory
 +SUBDIRS = @subdirs@ data-directory

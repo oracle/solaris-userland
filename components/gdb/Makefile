@@ -26,13 +26,17 @@ BUILD_BITS =		64
 CTF_MODE =		off	# Breaks config
 include ../../make-rules/shared-macros.mk
 
+# GDB is linked with and installs modules for Python 3.11.
+PYTHON_VERSION =	3.11
+PKG_MACROS +=		PYVER=$(PYTHON_VERSION)
+
 COMPONENT_NAME=		gdb
-COMPONENT_VERSION=	16.3
+COMPONENT_VERSION=	18.1
 COMPONENT_ARCHIVE_HASH=	\
-    sha256:86015081217dc82c5485db9ce864dcc0b703759d2bdbe4441b095c5f900a6a37
+    sha256:fb83623deb238cab91ad17f8a906e2da26d0b4620fb1da43c20a274252e51082
 COMPONENT_ANITYA_ID=	11798
 
-COMPONENT_BAID=		334306
+COMPONENT_BAID=		445907
 
 # The traditional output from gmake test omits some
 # test results information that is contained in the 
@@ -150,12 +154,8 @@ COMPONENT_PRE_TEST_ACTION += \
  )
 
 COMPONENT_POST_INSTALL_ACTION = \
-  ( cd  $(PROTOUSRDIR)/share/gdb/python/gdb ; \
-      $(PYTHON) -m compileall . ; \
-    cd  $(PROTOUSRDIR)/share/gdb/python/gdb/command ; \
-      $(PYTHON) -m compileall . ; \
-    cd  $(PROTOUSRDIR)/share/gdb/python/gdb/function ; \
-      $(PYTHON) -m compileall . ; \
+  ( cd  $(PROTOUSRDIR)/share/gdb ; \
+      $(PYTHON) -m compileall python/gdb ; \
     cd  $(COMPONENT_DIR) ; \
       $(INSTALL) -m 0755 $(COMPONENT_DIR)/Solaris/gdbtui \
 	$(PROTOUSRBINDIR)/ ; \
@@ -178,8 +178,6 @@ COMPONENT_POST_INSTALL_ACTION = \
       $(INSTALL) -m 0644 $(SOURCE_DIR)/gdb/doc/gdb.info-8  \
 	$(PROTOUSRSHAREDIR)/info/ ; \
       $(INSTALL) -m 0644 $(SOURCE_DIR)/gdb/doc/annotate.info  \
-	$(PROTOUSRSHAREDIR)/info/ ; \
-      $(INSTALL) -m 0644 $(SOURCE_DIR)/gdb/doc/stabs.info  \
 	$(PROTOUSRSHAREDIR)/info/ ; \
       $(MKDIR) $(PROTOGNUSHAREMAN1) ; \
       $(MKDIR) $(PROTOUSRSHAREMAN1DIR) ; \
@@ -218,6 +216,7 @@ REQUIRED_PACKAGES += library/mpfr
 REQUIRED_PACKAGES += library/ncurses
 REQUIRED_PACKAGES += library/zlib
 REQUIRED_PACKAGES += runtime/python-311
+REQUIRED_PACKAGES += shell/bash
 REQUIRED_PACKAGES += shell/ksh93
 REQUIRED_PACKAGES += system/library
 REQUIRED_PACKAGES += system/library/gcc/gcc-c++-runtime

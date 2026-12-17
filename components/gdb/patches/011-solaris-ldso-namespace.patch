@@ -1,0 +1,151 @@
+From 4a9e0abef65a74dc4fa6b28756b3cb118704a39d Mon Sep 17 00:00:00 2001
+From: Petr Sumbera <petr.sumbera@oracle.com>
+Date: Fri, 27 Nov 2026 08:26:26 +0000
+Subject: [PATCH] gdb/solib-svr4: keep Solaris runtime linker in default
+ namespace
+
+PR gdb/35059
+
+Upstream bug:
+https://sourceware.org/bugzilla/show_bug.cgi?id=35059
+
+Upstream patch submission:
+https://sourceware.org/pipermail/gdb-patches/2026-November/232209.html
+
+Commit 29bff2380e4 (gdb: Introduce user-friendly namespace
+identifier for "info shared") treats every solib_lists cache key as an
+r_debug-backed namespace.  On Solaris, however, r_ldsomap points to the
+head of the LM_ID_LDSO link-map list, not to a separate r_debug object.
+
+Registering the r_ldsomap address as a namespace identifier causes the
+runtime-linker event breakpoint to become pending after startup.
+Shared-library load and unload catchpoints then stop working, and the
+runtime linker is incorrectly displayed as an r_debug-backed namespace.
+
+Keep the LM_ID_LDSO load map in its separate cache, which avoids
+inconsistencies in its prev and next links, but associate its entries
+with the default namespace.  This preserves the historical GDB handling;
+GDB does not currently model Solaris link-map IDs independently of
+r_debug addresses.
+
+When enumerating a namespace, select entries from all caches by their
+recorded debug base and use the existing Solaris runtime-linker name
+aliases when matching solibs.
+
+Extend catch-load.exp to verify that GDB does not report LM_ID_LDSO as
+an additional r_debug-backed namespace and that it lists ld.so.1 in the
+default namespace.
+---
+ gdb/solib-svr4.c                      | 48 ++++++++++++++++++---------
+ gdb/testsuite/gdb.base/catch-load.exp | 22 ++++++++++++
+ 2 files changed, 54 insertions(+), 16 deletions(-)
+
+--- gdb-18.1/gdb/solib-svr4.c
++++ gdb-18.1/gdb/solib-svr4.c
+@@ -1430,18 +1430,18 @@ shared objects, so make sure we pick it
+      symbol information for the dynamic linker is quite crucial
+      for skipping dynamic linker resolver code.
+ 
+-     Note that we interpret the ldsomap load map address as 'virtual'
+-     r_debug object.  If we added it to the default namespace (as it was),
+-     we would probably run into inconsistencies with the load map's
+-     prev/next links (I wonder if we did).  */
++     Keep the ldsomap load map in a separate cache entry.  Adding it to
++     the default cache would cause inconsistencies with the load map's
++     prev/next links.  However, r_ldsomap points to the LM_ID_LDSO link-map
++     list, not to a separate r_debug object, so it cannot serve as an
++     r_debug-backed namespace identifier.  Associate its entries with the
++     default namespace instead.  */
+   debug_base = this->find_r_ldsomap (info);
+   if (debug_base != 0)
+     {
+-      /* Add the dynamic linker's namespace unless we already did.  */
+       if (info->solib_lists.find (debug_base) == info->solib_lists.end ())
+ 	{
+-	  svr4_maybe_add_namespace (info, debug_base);
+-	  this->read_so_list (info, debug_base, 0, debug_base,
++	  this->read_so_list (info, debug_base, 0, default_debug_base,
+ 			      info->solib_lists[debug_base], 0);
+ 	}
+     }
+@@ -3753,24 +3753,40 @@ faster, and to be able to remove SOs fro
+      returning the dynamic linker multiple times.  */
+   CORE_ADDR debug_base = info->namespace_id[nsid];
+   gdb::unordered_string_map<const lm_info_svr4 *> namespace_solibs;
+-  for (svr4_so &so : info->solib_lists[debug_base])
+-    namespace_solibs[so.name] = so.lm_info.get ();
++
++  /* A cache entry need not represent a namespace.  For example, Solaris
++     keeps the synthetic r_ldsomap list in a separate cache.  Select entries
++     by the namespace recorded in their lm_info instead of the cache key.  */
++  for (const auto &tuple : info->solib_lists)
++    for (const svr4_so &so : tuple.second)
++      if (so.lm_info->debug_base == debug_base)
++	namespace_solibs[so.name] = so.lm_info.get ();
+ 
+   for (const solib &so: current_program_space->solibs ())
+     {
+       auto &lm_inferior = get_lm_info_svr4 (so);
+ 
+-      /* This is inspired by the svr4_same, by finding the svr4_so object
+-	 in the map, and then double checking if the lm_info is considered
+-	 the same.  */
+-      if (namespace_solibs.count (so.original_name) > 0
+-	  && (namespace_solibs[so.original_name]->l_addr_inferior
+-	      == lm_inferior.l_addr_inferior))
++      auto iter = namespace_solibs.find (so.original_name);
++      if (iter == namespace_solibs.end ())
++	{
++	  for (auto alias = namespace_solibs.begin ();
++	       alias != namespace_solibs.end (); ++alias)
++	    if (svr4_same_name (so.original_name.c_str (),
++				alias->first.c_str ()))
++	      {
++		iter = alias;
++		break;
++	      }
++	}
++
++      /* Confirm that the matching entry describes the same load address.  */
++      if (iter != namespace_solibs.end ()
++	  && iter->second->l_addr_inferior == lm_inferior.l_addr_inferior)
+ 	{
+ 	  ns_solibs.push_back (&so);
+ 	  /* Remove the SO from the map, so that we don't end up
+ 	     printing the dynamic linker multiple times.  */
+-	  namespace_solibs.erase (so.original_name);
++	  namespace_solibs.erase (iter);
+ 	}
+     }
+ 
+--- gdb-18.1/gdb/testsuite/gdb.base/catch-load.exp
++++ gdb-18.1/gdb/testsuite/gdb.base/catch-load.exp
+@@ -84,6 +84,28 @@ }
+     }
+ }
+ 
++# Solaris exposes the runtime linker through r_ldsomap.  This points to the
++# LM_ID_LDSO link-map list, not to a separate r_debug object.  Check that GDB
++# does not treat it as an r_debug-backed namespace and that ld.so remains
++# visible when listing the default namespace.
++proc test_solaris_runtime_linker_namespace {} {
++    if {![istarget "*-*-solaris*"]} {
++	return
++    }
++
++    clean_restart $::testfile
++
++    if {![runto_main]} {
++	return
++    }
++
++    gdb_test "info linker-namespaces" \
++	"There (is|are) 1 linker namespace(s)? loaded\\..*ld\\.so\\.1.*" \
++	"runtime linker is in the default namespace"
++}
++
++test_solaris_runtime_linker_namespace
++
+ one_catch_load_test "plain load" "load" 1 0
+ one_catch_load_test "plain load with stop-on-solib-events" "load" 1 1
+ one_catch_load_test "rx load" "load $testfile2" 1 0
