@@ -1,0 +1,19 @@
+Advance the accessibility key listener list before invoking callbacks.
+A callback can remove the current listener.
+Source: https://gitlab.gnome.org/GNOME/gtk/-/commit/e6372d2923d04bb2bdc88fa526ca57704ca2664a
+
+--- a/gtk/a11y/gtkaccessibilityutil.c
++++ b/gtk/a11y/gtkaccessibilityutil.c
+@@ -147,9 +147,11 @@ _gtk_accessibility_key_snooper (GtkWidget   *widget,
+ 
+   atk_key_event_from_gdk_event_key (event, &atk_event);
+ 
+-  for (l = key_listener_list; l; l = l->next)
++  l = key_listener_list;
++  while (l != NULL)
+     {
+       KeyEventListener *listener = l->data;
++      l = l->next;
+ 
+       result |= listener->func (&atk_event, listener->data);
+     }

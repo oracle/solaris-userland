@@ -1,0 +1,73 @@
+Build and ABI checks (i386 and SPARC)
+-------------------------------------
+Run both targets in components/gnome/gtk3 of a fresh workspace. Xvnc starts
+automatically. Both 32- and 64-bit results must match their masters.
+
+    gmake publish
+    (unset DISPLAY; NO_AT_BRIDGE=1 gmake test)
+
+To repeat the 32-bit SPARC focus test, start a private Xvfb as below on
+the build host and run the test six times.
+    meson test -C build/sparcv7 --no-rebuild --repeat 6 -j 1 tree-relationships
+
+Compare any new failures with the previous GTK on the same display. Compare
+SONAMEs (elfdump -d) and defined global and weak exports (elfdump -s -N
+.dynsym) of libgtk-3.so.0, libgdk-3.so.0 and libgailutil-3.so.0 in both ABIs.
+
+Installed packages
+------------------
+Install both published packages in a VM of each architecture. Verify their
+versions, both pkg-config versions and the absence of unresolved symbols.
+
+    pkgs='library/desktop/gtk3 library/desktop/gtk3/gtk-backend-cups'
+    pkg list -Hv $pkgs
+    pkg verify $pkgs
+    for lib in /usr/lib /usr/lib/$(isainfo -k); do
+        PKG_CONFIG_LIBDIR="$lib/pkgconfig" pkg-config --modversion gtk+-3.0
+    done
+    for app in gedit nautilus mutter gnome-shell; do ldd -r /usr/bin/$app; done
+
+X11 desktop
+-----------
+Use Bash as a normal user in the VM's local Userland workspace. Choose an
+unused display and keep Tracker and D-Bus state in a private local profile.
+
+    umask 077
+    profile="$PWD/task-evidence/gtk3-x11"
+    export XDG_RUNTIME_DIR="$profile/runtime" XDG_CONFIG_HOME="$profile/config"
+    export XDG_DATA_HOME="$profile/data" XDG_CACHE_HOME="$profile/cache"
+    mkdir -p "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME"
+    export DISPLAY=:77 GDK_BACKEND=x11 NO_AT_BRIDGE=1
+    Xvfb "$DISPLAY" -screen 0 1280x1024x24 -noreset -nolisten tcp & xvfb=$!
+    trap 'kill "$xvfb" 2>/dev/null || true' EXIT
+
+Once xdpyinfo succeeds, use a fresh private bus for each of the two checks.
+    dbus-run-session --dbus-daemon=/usr/lib/dbus-daemon -- bash
+
+1. Start Mutter. Once xprop reports a window ID, run both demos and apps.
+    mutter --x11 --replace --sm-disable & wm=$!
+    xprop -root _NET_SUPPORTING_WM_CHECK
+    /usr/bin/gtk3-demo --autoquit
+    /usr/bin/$(isainfo -k)/gtk3-demo --autoquit
+    gedit --standalone --new-window & editor=$!
+    nautilus --new-window /usr/share & files=$!
+
+   Both demos must exit successfully. Record any missing 32-bit Mesa swrast
+   warning. Locate the gedit document and Nautilus "share" with xwininfo
+   -root -tree. Check "Map State: IsViewable" with xwininfo -id for each.
+   Run kill "$editor" "$files" "$wm" and exit the private session.
+
+2. Start GNOME Shell on the fresh bus. Wait for the D-Bus reply and X11
+   window ID, then open gedit and repeat the same viewability check.
+    export XDG_CURRENT_DESKTOP=GNOME XDG_SESSION_TYPE=x11
+    gnome-shell --x11 --replace --sm-disable & wm=$!
+    gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell \
+        --method org.freedesktop.DBus.Peer.Ping
+    xprop -root _NET_SUPPORTING_WM_CHECK
+    gedit --standalone --new-window & editor=$!
+
+   Run kill "$editor" "$wm" and exit both shells to close the bus and Xvfb.
+
+For a full consumer build, install the packages in the OCI build VM, verify
+both pkg-config paths and run tools/full-build in the matching Userland
+workspace. Check its exit status and the component publish logs.

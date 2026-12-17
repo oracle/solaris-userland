@@ -1,0 +1,35 @@
+Give the existing accessibility focus test real X11 input focus under Xvnc
+without depending on a window manager. Keep the upstream wait and assertions.
+
+--- a/testsuite/a11y/tree-relationships.c
++++ b/testsuite/a11y/tree-relationships.c
+@@ -19,6 +19,9 @@
+  */
+ 
+ #include <gtk/gtk.h>
++#ifdef GDK_WINDOWING_X11
++#include <gdk/gdkx.h>
++#endif
+ 
+ const gchar list_ui[] =
+   "<interface>"
+@@ -263,6 +266,19 @@
+ 
+   gtk_widget_show (window);
+   gtk_window_present (GTK_WINDOW (window));
++#ifdef GDK_WINDOWING_X11
++  if (GDK_IS_X11_DISPLAY (gtk_widget_get_display (window)))
++    {
++      GdkWindow *gdk_window = gtk_widget_get_window (window);
++      GdkDisplay *display = gtk_widget_get_display (window);
++
++      gdk_display_sync (display);
++      XSetInputFocus (GDK_WINDOW_XDISPLAY (gdk_window),
++                      GDK_WINDOW_XID (gdk_window),
++                      RevertToParent, CurrentTime);
++      gdk_display_sync (display);
++    }
++#endif
+   wait_window_focus (window);
+ 
+   populate_tree (builder);
