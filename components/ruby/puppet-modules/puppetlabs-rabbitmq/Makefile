@@ -25,9 +25,9 @@
 
 include ../../../../make-rules/shared-macros.mk
 
-GIT_REPO= https://github.com/puppetlabs/puppetlabs-rabbitmq
-GIT_COMMIT_ID=  v12.0.0
-GIT_HASH=sha256:f8c694ab8ef0f1564431295a9be2c7f200d0276746d44f6c5b5cc9a8c2f685d3
+GIT_REPO= https://github.com/voxpupuli/puppet-rabbitmq
+GIT_COMMIT_ID=  v14.4.1
+GIT_HASH=sha256:6862e51aa921ff64a0abf6311b1e5ed568ff9f9b029b213f8512bf0369f37c39
 
 
 COMPONENT_NAME=		puppet-rabbitmq
@@ -38,7 +38,7 @@ COMPONENT_ARCHIVE=	$(COMPONENT_SRC).tar.gz
 COMPONENT_BUGDB=	utility/puppet
 COMPONENT_ANITYA_ID=	13313
 
-COMPONENT_BAID=		124791
+COMPONENT_BAID=		472253
 
 include $(WS_MAKE_RULES)/prep.mk
 include $(WS_MAKE_RULES)/puppetmodule.mk
