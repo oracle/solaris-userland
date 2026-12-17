@@ -506,7 +506,7 @@ native-Cairo-versus-WebRender-BGRA/BGRX split established here.
        return gfxContentType::COLOR_ALPHA;
 --- firefox-153.5.0/gfx/thebes/gfxPlatform.cpp
 +++ firefox-153.5.0/gfx/thebes/gfxPlatform.cpp
-@@ -2359,10 +2359,11 @@ }
+@@ -2358,10 +2358,11 @@ }
  
  RefPtr<mozilla::gfx::DrawTarget> gfxPlatform::ScreenReferenceDrawTarget() {
    MOZ_ASSERT_IF(XRE_IsContentProcess(), NS_IsMainThread());
@@ -519,7 +519,7 @@ native-Cairo-versus-WebRender-BGRA/BGRX split established here.
  }
  
  /* static */ RefPtr<mozilla::gfx::DrawTarget>
-@@ -2376,8 +2377,13 @@ if (platformWorker) {
+@@ -2375,8 +2376,13 @@ if (platformWorker) {
      return platformWorker->ScreenReferenceDrawTarget();
    }
  
@@ -533,7 +533,7 @@ native-Cairo-versus-WebRender-BGRA/BGRX split established here.
  }
  
  mozilla::gfx::SurfaceFormat gfxPlatform::Optimal2DFormatForContent(
-@@ -2386,24 +2392,44 @@ switch (aContent) {
+@@ -2385,24 +2391,44 @@ switch (aContent) {
      case gfxContentType::COLOR:
        switch (GetOffscreenFormat()) {
          case SurfaceFormat::A8R8G8B8_UINT32:
@@ -737,7 +737,7 @@ native-Cairo-versus-WebRender-BGRA/BGRX split established here.
  // Helper-class: SVGRootRenderingObserver
  class SVGRootRenderingObserver final : public SVGRenderingObserver {
   public:
-@@ -865,8 +883,8 @@ // drawing our gfxDrawable into it. (We
+@@ -867,8 +885,8 @@ // drawing our gfxDrawable into it. (We
      // scale here.)
      auto frame = MakeNotNull<RefPtr<imgFrame>>();
      nsresult rv = frame->InitWithDrawable(
@@ -748,7 +748,7 @@ native-Cairo-versus-WebRender-BGRA/BGRX split established here.
  
      // If we couldn't create the frame, it was probably because it would end
      // up way too big. Generally it also wouldn't fit in the cache, but the
-@@ -1331,8 +1349,8 @@ // Try to create an imgFrame, initializi
+@@ -1338,8 +1356,8 @@ // Try to create an imgFrame, initializi
    // our gfxDrawable into it. (We use FILTER_NEAREST since we never scale here.)
    auto frame = MakeNotNull<RefPtr<imgFrame>>();
    nsresult rv = frame->InitWithDrawable(
@@ -759,7 +759,7 @@ native-Cairo-versus-WebRender-BGRA/BGRX split established here.
  
    // If we couldn't create the frame, it was probably because it would end
    // up way too big. Generally it also wouldn't fit in the cache, but the prefs
-@@ -1414,10 +1432,11 @@ region.Scale(1.0 / scale.xScale, 1.0 / s
+@@ -1421,10 +1439,11 @@ region.Scale(1.0 / scale.xScale, 1.0 / s
    }
  
    MOZ_ASSERT(aDrawable, "Should have a gfxDrawable by now");
