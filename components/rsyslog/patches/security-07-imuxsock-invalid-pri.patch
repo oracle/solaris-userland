@@ -1,0 +1,20 @@
+Upstream commit: https://github.com/rsyslog/rsyslog/commit/3e55c09d60d93a31516496567471f23ff810087c
+
+Preserve legacy special-parser handling of invalid PRI values while retaining
+the bounds check on the cursor.
+
+Source-only backport for rsyslog 8.2608.0.
+
+diff --git a/plugins/imuxsock/imuxsock.c b/plugins/imuxsock/imuxsock.c
+index d6b14d0d64..6acf6c0a27 100644
+--- a/plugins/imuxsock/imuxsock.c
++++ b/plugins/imuxsock/imuxsock.c
+@@ -1141,7 +1141,7 @@ static rsRetVal SubmitMsg(uchar *pRcv, int lenRcv, lstn_t *pLstn, struct ucred *
+         pMsg->msgFlags = pLstn->flags;
+     }
+ 
+-    if (pLstn->bUseSpecialParser && priValid) {
++    if (pLstn->bUseSpecialParser) {
+         /* this is the legacy "log socket" parser which was written on the assumption
+          * that the log socket format would be fixed. While many folks said so, it
+          * seems to be different in practice, and this is why we now have choices...

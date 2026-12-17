@@ -1,0 +1,59 @@
+Initialize the symlink policy for legacy omfile actions.
+
+The upstream change
+https://github.com/rsyslog/rsyslog/commit/b7d15fafc9d69663f8abd708a573cb6072341cd4
+did make rsync to reject symlinks as targets for writing log output.
+
+On Solaris, this breaks rules such as "*.err /dev/sysmsg", because
+/dev/sysmsg is a symbolic link.
+
+This patch changes the default to follow symbolic links, except when strict
+compatibility mode is selected. It also makes legacy actions honor an
+explicitly configured module policy.
+
+TESTING/rsyslog.sh tests this condition in the test_legacy_symlink function.
+
+To keep the previous behavior and reject symbolic links, put this before
+the legacy file rules:
+
+module(load="builtin:omfile" followSymlinks="off")
+
+Use followSymlinks="on" to explicitly allow them, including in strict mode.
+
+A modern action can override the module policy individually:
+
+*.err action(type="omfile" file="/dev/sysmsg" followSymlinks="on")
+
+The legacy syntax has no equivalent per-action parameter; it inherits the
+module policy.
+
+Some technical context:
+
+Legacy rules such as "*.err /dev/sysmsg" bypass setInstParamDefaults(),
+leaving bFollowSymlinks zero and rejecting Solaris device symlinks.
+Start with -1 (unspecified), then inherit the module policy and whether it
+was explicitly configured. If still unspecified, use the compatibility
+default: follow symlinks except in strict mode. The patch changes the default,
+explicit allow/deny setting still overrules that.
+
+This patch is not suitable for upstream.
+
+--- a/tools/omfile.c
++++ b/tools/omfile.c
+@@ -2058,5 +2058,16 @@
+     CHKiRet(createInstance(&pData));
+ 
++    pData->bFollowSymlinks = -1;
++    pData->bFollowSymlinksExplicit = 0;
++    if (loadModConf != NULL) {
++        pData->bFollowSymlinks = loadModConf->bFollowSymlinks;
++        pData->bFollowSymlinksExplicit =
++            loadModConf->bFollowSymlinksExplicit;
++    }
++    if (pData->bFollowSymlinks == -1) {
++        pData->bFollowSymlinks = getCompatDefaultFollowSymlinks(loadConf);
++    }
++
+     /* Legacy selector actions bypass newActInst(), so copy the dynafile
+      * module defaults explicitly when a v6 module block was provided. */
+     pData->dynaFileBasePath = NULL;

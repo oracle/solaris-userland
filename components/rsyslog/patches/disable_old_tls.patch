@@ -1,14 +1,14 @@
 #
 # Not for upstream, Oracle Solaris TLS policy
 #
---- rsyslog-8.2308.0/runtime/nsd_ossl.c
-+++ rsyslog-8.2308.0/runtime/nsd_ossl.c
-@@ -1462,6 +1462,8 @@ }
- 	/* Set CTX Options */
- 	SSL_CTX_set_options(pThis->ctx, SSL_OP_NO_SSLv2);		/* Disable insecure SSLv2 Protocol */
- 	SSL_CTX_set_options(pThis->ctx, SSL_OP_NO_SSLv3);		/* Disable insecure SSLv3 Protocol */
-+	SSL_CTX_set_options(pThis->ctx, SSL_OP_NO_TLSv1);		/* Disable insecure TLSv1.0 protocol */
-+	SSL_CTX_set_options(pThis->ctx, SSL_OP_NO_TLSv1_1);		/* Disable insecure TLSv1.1 Protocol */
- 	SSL_CTX_sess_set_cache_size(pThis->ctx,1024);			/* TODO: make configurable? */
+--- rsyslog-8.2608.0/runtime/net_ossl.c
++++ rsyslog-8.2608.0/runtime/net_ossl.c
+@@ -685,6 +685,8 @@
+     /* Set CTX Options */
+     SSL_CTX_set_options(pThis->ctx, SSL_OP_NO_SSLv2); /* Disable insecure SSLv2 Protocol */
+     SSL_CTX_set_options(pThis->ctx, SSL_OP_NO_SSLv3); /* Disable insecure SSLv3 Protocol */
++    SSL_CTX_set_options(pThis->ctx, SSL_OP_NO_TLSv1); /* Disable insecure TLSv1.0 protocol */
++    SSL_CTX_set_options(pThis->ctx, SSL_OP_NO_TLSv1_1); /* Disable insecure TLSv1.1 Protocol */
+     SSL_CTX_sess_set_cache_size(pThis->ctx, 1024); /* TODO: make configurable? */
  
- 	/* Set default VERIFY Options for OpenSSL CTX - and CALLBACK */
+     /* Set default VERIFY Options for OpenSSL CTX - and CALLBACK */

@@ -1,0 +1,19 @@
+Upstream commit: https://github.com/rsyslog/rsyslog/commit/c0e524c501a4c6e536807596a87848be163fba7b
+
+Bound PRI digit accumulation in the Unix socket input.
+
+Source-only backport for rsyslog 8.2608.0.
+
+diff --git a/plugins/imuxsock/imuxsock.c b/plugins/imuxsock/imuxsock.c
+index e6d1ca73a8..3002d1dea5 100644
+--- a/plugins/imuxsock/imuxsock.c
++++ b/plugins/imuxsock/imuxsock.c
+@@ -979,7 +979,7 @@ static rsRetVal SubmitMsg(uchar *pRcv, int lenRcv, lstn_t *pLstn, struct ucred *
+     parse++;
+     pri = 0;
+     priDigitCount = 0;
+-    while (offs < lenMsg && isdigit(*parse)) {
++    while (offs < lenMsg && priDigitCount < 3 && isdigit(*parse)) {
+         pri = pri * 10 + *parse - '0';
+         ++parse;
+         ++offs;

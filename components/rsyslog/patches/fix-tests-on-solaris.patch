@@ -1,0 +1,266 @@
+Modify tests to make them pass on Solaris
+
+a) the rsyslog.com is not reachable from tests. Use the machine's hostname instead
+b) Soalris has no 'setsid' command, just syscall. Make python run in
+c) the tests do expect libfastjson to by dynamically loaded so that they can
+  LD_PRELOAD own wrapper. We statically link libfastjson so that does not work
+  for us. Skip the two tests and omit their unused interposer from the Solaris
+  check prerequisites. Its fjson_object_put collides with static libfastjson.
+d) the rsyslogcom is not reachable from tests. Send mails to nobody@localhost instead
+e) we need to change the test in order to simulate unavailable UDP port and use
+  loopback address for the partial IPv4/IPv6 bind case.
+f) We are getting unrelated valgrind errors with DNS enabled
+g) We do not have reliable kerberos config, three imgssapi startup/session tests
+h) The TCP test must let rsyslog catch up before sending more messages. Wait
+  for the queue to fill before testing overflow, then wait for it to empty before
+  checking that it can accept messages again.
+
+Some of them might be interesting for upstream as well.
+
+--- a/tests/allowed-sender-tcp-hostname-fail.sh
++++ b/tests/allowed-sender-tcp-hostname-fail.sh
+@@ -3,18 +3,29 @@
+ # check that we are able to receive messages from allowed sender
+ # added 2019-08-19 by RGerhards, released under ASL 2.0
+ . ${srcdir:=.}/diag.sh init
+-# Note: we need to know if CI supports DNS resolution. For this, we try to access
+-# our rsyslog echo service. If that works, DNS obviously works. On the contrary
+-# if we cannot access it, DNS might still work. But we prefer to skip the test in
+-# that case (on rsyslog CI it will always work).
+-rsyslog_testbench_test_url_access http://testbench.rsyslog.com/testbench/echo-get.php
++# Resolve the IPv4 address of the interface used by the default route.
++# route get only queries the routing table; it does not contact 1.1.1.1.
++fixture_interface=$(route get 1.1.1.1 | perl -nE 'say $1 if m/^\s+interface:\s+(\S+)/')
++fixture_ipv4=$(ifconfig -a | perl -0nE '
++    BEGIN { $interface = shift @ARGV }
++    say $1 if m/^\Q$interface\E:.*?\n\s*inet\s+([\d.]+)/m' "$fixture_interface")
++case "$fixture_ipv4" in
++    ''|0.*|127.*)
++        printf '%s\n' 'FAIL: cannot select a nonloopback IPv4 fixture' >&2
++        error_exit 1 ;;
++esac
++allowed_host=$(getent ipnodes "$fixture_ipv4" 2>/dev/null | awk 'NR == 1 { print $2 }')
++if [ -z "$allowed_host" ]; then
++    printf '%s\n' 'FAIL: cannot resolve the local IPv4 fixture to a hostname' >&2
++    error_exit 1
++fi
+ export NUMMESSAGES=5 # it's just important that we get any messages at all
+ generate_conf
+ add_conf '
+ module(load="../plugins/imtcp/.libs/imtcp")
+ input(type="imtcp" address="127.0.0.1" port="0" listenPortFileName="'$RSYSLOG_DYNNAME'.tcpflood_port" ruleset="rs")
+ 
+-$AllowedSender TCP,www.rsyslog.com
++$AllowedSender TCP,'"$allowed_host"'
+ template(name="outfmt" type="string" string="%msg:F,58:2%\n")
+ ruleset(name="rs") {
+ 	action(type="omfile" template="outfmt" file="'$RSYSLOG_DYNNAME.must-not-be-created'")
+--- a/tests/diag.sh
++++ b/tests/diag.sh
+@@ -4630,7 +4630,9 @@
+     omhttp_server_portfile="$RSYSLOG_DYNNAME.omhttp_server_lstnport.file"
+     server_args="-p $omhttp_server_port ${*:2} --port-file $omhttp_server_portfile"
+ 
+-    setsid timeout 30m $PYTHON ${omhttp_server_py} ${server_args} >> ${omhttp_server_logfile} 2>&1 &
++    # Solaris has setsid(2), but no setsid command. Keep the helper process group.
++    "$PYTHON" -c 'import os, sys; os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' \
++        timeout 30m "$PYTHON" "$omhttp_server_py" ${server_args} >> ${omhttp_server_logfile} 2>&1 &
+     # shellcheck disable=SC2181 # Preserve the existing background-start check.
+     if [ $? -ne 0 ]; then
+         echo "Failed to start omhttp test server."
+--- a/tests/queue-deferred-idle-wakeup.sh
++++ b/tests/queue-deferred-idle-wakeup.sh
+@@ -11,6 +11,10 @@
+ # This file is part of rsyslog.
+ # Released under ASL 2.0
+ . ${srcdir:=.}/diag.sh init
++if [ "$(uname -s)" = SunOS ]; then
++    printf '%s\n' 'Skipping: test requires shared-libfastjson interposition'
++    exit 77
++fi
+ skip_platform "AIX" "test requires shared-library interposition"
+ skip_ASAN "LD_PRELOAD conflicts with ASan runtime load order"
+ check_command_available timeout
+--- a/tests/queue-deferred-idle-shutdown.sh
++++ b/tests/queue-deferred-idle-shutdown.sh
+@@ -10,6 +10,10 @@
+ # This file is part of rsyslog.
+ # Released under ASL 2.0
+ . ${srcdir:=.}/diag.sh init
++if [ "$(uname -s)" = SunOS ]; then
++    printf '%s\n' 'Skipping: test requires shared-libfastjson interposition'
++    exit 77
++fi
+ skip_platform "AIX" "test requires shared-library interposition"
+ skip_ASAN "LD_PRELOAD conflicts with ASan runtime load order"
+ check_command_available timeout
+--- a/tests/ommail-sendmail-default-binary.sh
++++ b/tests/ommail-sendmail-default-binary.sh
+@@ -19,8 +19,8 @@
+     action(
+         type="ommail"
+         mode="sendmail"
+-        mailfrom="rsyslog@example.net"
+-        mailto="operator@example.net"
++        mailfrom="nobody@localhost"
++        mailto="nobody@localhost"
+         subject.text="default binary smoke"
+         template="mailBody"
+         action.resumeRetryCount="0"
+--- a/tests/imudp-bind-failure.sh
++++ b/tests/imudp-bind-failure.sh
+@@ -28,6 +28,8 @@
+ from pathlib import Path
+ 
+ sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
++# Solaris SO_EXCLBIND prevents the daemon from reusing this port.
++sock.setsockopt(socket.SOL_SOCKET, getattr(socket, "SO_EXCLBIND", 0x1015), 1)
+ sock.bind(("127.0.0.1", 0))
+ Path(sys.argv[1]).write_text(str(sock.getsockname()[1]))
+ while True:
+@@ -148,19 +150,19 @@
+ 	done
+ done
+ 
+-# When both wildcard address families are usable, one failed IPv4 bind and one
++# When both loopback address families are usable, one failed IPv4 bind and one
+ # healthy IPv6 bind must still reject the whole required input. The probe
+ # avoids assuming that every CI runner has IPv6 enabled.
+ if python3 - <<'PY'
+ import socket
+ 
+-addresses = socket.getaddrinfo(None, "0", socket.AF_UNSPEC, socket.SOCK_DGRAM,
++addresses = socket.getaddrinfo("localhost", "0", socket.AF_UNSPEC, socket.SOCK_DGRAM,
+                                0, socket.AI_PASSIVE | socket.AI_NUMERICSERV)
+ if not {socket.AF_INET, socket.AF_INET6}.issubset({item[0] for item in addresses}):
+     raise SystemExit(1)
+ with socket.socket(socket.AF_INET6, socket.SOCK_DGRAM) as sock:
+     sock.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)
+-    sock.bind(("::", 0))
++    sock.bind(("::1", 0))
+ PY
+ then
+ 	config="$testdir/$RSYSLOG_DYNNAME.partial-bind.conf"
+@@ -168,7 +170,7 @@
+ 	cat > "$config" <<EOF
+ global(inputStartupPolicy="require-all")
+ module(load="imudp")
+-input(type="imudp" address="*" port="$port")
++input(type="imudp" address="localhost" port="$port")
+ action(type="omfile" file="$testdir/$RSYSLOG_DYNNAME.out")
+ EOF
+ 	run_bounded 10 "$config" "$log"
+--- a/tests/prifilt-trailing-separator.sh
++++ b/tests/prifilt-trailing-separator.sh
+@@ -7,6 +7,7 @@
+ . ${srcdir:=.}/diag.sh init
+ 
+ generate_conf
++add_conf 'global(net.enableDNS="off")'
+ add_conf '
+ local0.info; stop
+ '
+--- a/tests/imgssapi-listen-port-file.sh
++++ b/tests/imgssapi-listen-port-file.sh
+@@ -3,6 +3,8 @@
+ # Verify that imgssapi forwards listenPortFileName to tcpsrv and can accept
+ # plain TCP when explicitly permitted.
+ . ${srcdir:=.}/diag.sh init
++printf '%s\n' 'Skipping: Kerberos tests disabled in the Solaris build'
++exit 77
+ require_plugin imgssapi
+ 
+ count_imgssapi_msgs() {
+--- a/tests/imgssapi-maxsessions.sh
++++ b/tests/imgssapi-maxsessions.sh
+@@ -2,6 +2,8 @@
+ # SPDX-License-Identifier: Apache-2.0
+ # Verify that imgssapi forwards its configured max session count to tcpsrv.
+ . ${srcdir:=.}/diag.sh init
++printf '%s\n' 'Skipping: Kerberos tests disabled in the Solaris build'
++exit 77
+ require_plugin imgssapi
+ skip_platform "FreeBSD" "This test currently does not work on FreeBSD"
+ 
+--- a/tests/imgssapi-yaml-include-listen-port-file.sh
++++ b/tests/imgssapi-yaml-include-listen-port-file.sh
+@@ -3,6 +3,8 @@
+ # Verify that a YAML top-level config can include legacy imgssapi directives
+ # and still exercise the listenPortFileName forwarding path.
+ . ${srcdir:=.}/diag.sh init
++printf '%s\n' 'Skipping: Kerberos tests disabled in the Solaris build'
++exit 77
+ require_plugin imgssapi
+ 
+ count_imgssapi_msgs() {
+--- a/tests/local-queue-imtcp-tiered.sh
++++ b/tests/local-queue-imtcp-tiered.sh
+@@ -55,6 +55,8 @@
+ # Four messages fit the blocked FE; the following five-message submission is
+ # deliberately larger than F and must use the shared BE as one whole batch.
+ tcpflood -m4 -i1
++localq_wait_stats "$STATSFILE" "main Q.local" \
++	"route.fe.messages=5" "route.be.messages=$be_baseline" "fe.queued.messages=4"
+ tcpflood -m5 -i5
+ wait_file_lines "$BE_ENTER" 1
+ localq_wait_stats "$STATSFILE" "main Q.local" \
+@@ -64,6 +66,9 @@
+ # blocked.  A fitting two-ID submission must therefore re-enter FE instead of
+ # using sticky BE fallback.
+ localq_release_barrier "$FE_RELEASE"
++localq_wait_stats "$STATSFILE" "main Q.local" \
++	"route.fe.messages=5" "route.be.messages=$be_after_overflow" \
++	"fe.queued.messages=0" "fe.inflight.messages=0" "fe.retry.messages=0"
+ tcpflood -m2 -i10
+ localq_wait_stats "$STATSFILE" "main Q.local" \
+ 	"route.fe.messages=7" "route.be.messages=$be_after_overflow"
+--- a/tests/segmented-da-tcp-spill-exact.sh
++++ b/tests/segmented-da-tcp-spill-exact.sh
+@@ -40,8 +40,10 @@
+ module(load="../plugins/imtcp/.libs/imtcp")
+ global(workDirectory="'"$SPOOL_DIR"'")
+ input(type="imtcp" address="127.0.0.1" port="0" listenPortFileName="'"$INPUT_PORT_FILE"'" workerthreads="4")
++# Input must reach the disk-spill watermark before throttling.
+ main_queue(queue.type="LinkedList" queue.filename="mainq"
+ 	queue.size="400" queue.highWatermark="320" queue.lowWatermark="80" queue.fullDelayMark="400"
++	queue.lightDelayMark="400"
+ 	queue.maxFileSize="64m" queue.maxDiskSpace="2g" queue.workerThreads="4"
+ 	queue.workerThreadMinimumMessages="1" queue.dequeueBatchSize="1"
+ 	queue.diskQueueType="segmentedDisk" queue.diskQueueIdleTimeout="-1"
+--- a/configure.ac
++++ b/configure.ac
+@@ -137,6 +137,7 @@
+ AM_CONDITIONAL(OS_APPLE, test x$os_type == xapple)
+ AM_CONDITIONAL(OS_LINUX, test x$os_type == xlinux)
+ AM_CONDITIONAL(OS_AIX, test x$os_type == xaix)
++AM_CONDITIONAL([OS_SOLARIS], [test "$os_type" = solaris])
+ 
+ AM_PATH_PYTHON(,, [:])
+ 
+--- a/tests/Makefile.am
++++ b/tests/Makefile.am
+@@ -82,8 +82,11 @@
+ TESTS_RSCRIPT_REPLACE_LIMIT = rscript-replace-result-limit.sh
+ EXTRA_DIST += $(TESTS_RSCRIPT_REPLACE_LIMIT)
+ 
+-TESTS_PRIFILT_TRAILING_SEPARATOR = prifilt-trailing-separator.sh prifilt-trailing-separator-vg.sh
+-EXTRA_DIST += $(TESTS_PRIFILT_TRAILING_SEPARATOR)
++TESTS_PRIFILT_TRAILING_SEPARATOR = prifilt-trailing-separator.sh
++if HAVE_VALGRIND
++TESTS_PRIFILT_TRAILING_SEPARATOR += prifilt-trailing-separator-vg.sh
++endif
++EXTRA_DIST += prifilt-trailing-separator.sh prifilt-trailing-separator-vg.sh
+ 
+ TESTS_TEMPLATE_PARAMETER_ERRORS = template-parameter-errors.sh
+ EXTRA_DIST += $(TESTS_TEMPLATE_PARAMETER_ERRORS)
+@@ -3068,7 +3071,10 @@
+ liboverride_getaddrinfo_la_CFLAGS =
+ liboverride_getaddrinfo_la_LDFLAGS = $(TEST_LIBOVERRIDE_LDFLAGS)
+ 
++# On Solaris both deferred-idle tests skip before loading this interposer.
++if !OS_SOLARIS
+ check_LTLIBRARIES += liboverride_queue_disposal.la
++endif
+ liboverride_queue_disposal_la_SOURCES = override_queue_disposal.c
+ liboverride_queue_disposal_la_CPPFLAGS = $(runtime_unit_linkedlist_CPPFLAGS)
+ liboverride_queue_disposal_la_CFLAGS =

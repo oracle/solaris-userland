@@ -3,92 +3,368 @@ Adds Extended Key Usage support for OpenSSL based ossl NetStream driver.
 This was offered upstream:
 https://github.com/rsyslog/rsyslog/issues/4920
 
---- rsyslog-8.2308.0/runtime/nsd_ossl.c
-+++ rsyslog-8.2308.0/runtime/nsd_ossl.c
-@@ -931,6 +931,26 @@ dbgprintf("osslChkPeerCertValidity: clie
- 			X509_verify_cert_error_string(iVerErr));
- 	}
+--- rsyslog-8.2608.0/runtime/net_ossl.h
++++ rsyslog-8.2608.0/runtime/net_ossl.h
+@@ -65,6 +65,8 @@
  
+ typedef enum { OSSL_EXPIRED_PERMIT = 0, OSSL_EXPIRED_DENY = 1, OSSL_EXPIRED_WARN = 2 } PermitExpiredCerts;
+ 
++typedef enum { OSSL_EKU_NONE = 0, OSSL_EKU_ENABLED = 1 } OsslEkuCheck;
 +
-+	if (pThis->dataTypeCheck == OSSL_PURPOSE) {
-+		X509 *certpeer = SSL_get_peer_certificate(pThis->ssl);
-+		uint32_t eku = X509_get_extended_key_usage(certpeer);
-+		dbgprintf("osslChkPeerCertValidity: checking EKU\n");
+ typedef enum {
+     osslServer = 0, /**< Server SSL Object */
+     osslClient = 1 /**< Client SSL Object */
+@@ -86,6 +88,7 @@
+         int bReportAuthErr; /* only the first auth error is to be reported, this var triggers it. Initially, it is
+                              * set to 1 and changed to 0 after the first report. It is changed back to 1 after
+                              * one successful authentication. */
++        OsslEkuCheck ekuCheck;
+         int bSANpriority; /* if true, we do stricter checking (if any SAN present we do not check CN) */
+         int bTlsRevocationCheck;
+         /* Open SSL objects */
+--- a/runtime/nsd_ossl.c
++++ b/runtime/nsd_ossl.c
+@@ -942,6 +942,7 @@
+     uchar *fromHostIP = NULL;
+     char szDbg[255];
+     const SSL_CIPHER *sslCipher;
++    X509 *certpeer = NULL;
+ 
+     nsd_ptcp.GetRemoteHName((nsd_t *)pNsd->pTcp, &fromHostIP);
+ 
+@@ -974,9 +975,32 @@
+         LogError(0, RS_RET_NO_ERRCODE, "nsd_ossl:No shared ciphers between syslog client '%s' and server.", fromHostIP);
+     }
+ 
++    if (pNsd->pNetOssl->ekuCheck == OSSL_EKU_ENABLED) {
++        certpeer = net_ossl.osslGetpeercert(pNsd->pNetOssl, pNsd->pNetOssl->ssl, fromHostIP);
++        if (certpeer == NULL) {
++            ABORT_FINALIZE(RS_RET_TLS_NO_CERT);
++        }
++        const uint32_t eku = X509_get_extended_key_usage(certpeer);
++        dbgprintf("osslPostHandshakeCheck: checking EKU\n");
 +
-+		if (eku == UINT32_MAX ||
-+		    (pThis->sslState == osslServer && (eku & XKU_SSL_CLIENT) == 0) ||
-+		    (pThis->sslState != osslServer && (eku & XKU_SSL_SERVER) == 0)) {
-+			dbgprintf("osslChkPeerCertValidity: eku check failed %u\n", eku);
-+			LogMsg(0, RS_RET_CERT_INVALID, LOG_INFO,
-+				"nsd_ossl:TLS session terminated with remote syslog server '%s': "
-+				"Extended Key Usage check failed",
-+				fromHostIP);
-+			ABORT_FINALIZE(RS_RET_CERT_INVALID);
-+		} else {
-+			dbgprintf("osslChkPeerCertValidity: eku check passed %u\n", eku);
-+		}
-+	}
++        if (eku == UINT32_MAX ||
++            (pNsd->pNetOssl->sslState == osslServer && (eku & XKU_SSL_CLIENT) == 0) ||
++            (pNsd->pNetOssl->sslState != osslServer && (eku & XKU_SSL_SERVER) == 0)) {
++            dbgprintf("osslPostHandshakeCheck: eku check failed %u\n", eku);
++            LogMsg(0, RS_RET_CERT_INVALID, LOG_INFO,
++                   "nsd_ossl:TLS session terminated with remote syslog server '%s': "
++                   "Extended Key Usage check failed",
++                   fromHostIP);
++            ABORT_FINALIZE(RS_RET_CERT_INVALID);
++        } else {
++            dbgprintf("osslPostHandshakeCheck: eku check passed %u\n", eku);
++        }
++    }
 +
+     FINALIZE;
+ 
  finalize_it:
- 	if (fromHostIP != NULL) {
- 		free(fromHostIP);
-@@ -1747,6 +1767,7 @@ pNew->authMode = pThis->authMode;
- 	pNew->permitExpiredCerts = pThis->permitExpiredCerts;
- 	pNew->pPermPeers = pThis->pPermPeers;
- 	pNew->DrvrVerifyDepth = pThis->DrvrVerifyDepth;
-+	pNew->dataTypeCheck = pThis->dataTypeCheck;
- 	pNew->gnutlsPriorityString = pThis->gnutlsPriorityString;
- 	pNew->ctx = pThis->ctx;
- 	pNew->ctx_is_copy = 1; // do not free on pNew Destruction
-@@ -2142,19 +2163,25 @@ finalize_it:
- 	RETiRet;
++    if (certpeer != NULL) X509_free(certpeer);
+     if (fromHostIP != NULL) {
+         free(fromHostIP);
+     }
+@@ -1121,6 +1145,7 @@
+     pNew->pNetOssl->pPermPeers = pThis->pNetOssl->pPermPeers;
+     pNew->pNetOssl->bSANpriority = pThis->pNetOssl->bSANpriority;
+     pNew->DrvrVerifyDepth = pThis->DrvrVerifyDepth;
++    pNew->pNetOssl->ekuCheck = pThis->pNetOssl->ekuCheck;
+     pNew->DrvrTlsRevocationCheck = pThis->DrvrTlsRevocationCheck;
+     pNew->gnutlsPriorityString = pThis->gnutlsPriorityString;
+     pNew->pNetOssl->ctx = pThis->pNetOssl->ctx;
+@@ -1521,19 +1546,25 @@
+     RETiRet;
  }
  
 -/* Set the driver cert extended key usage check setting, for now it is empty wrapper.
 - * TODO: implement openSSL version
 - * jvymazal, 2019-08-16
-+/* Set the driver cert extended key usage check setting
+- */
+-static rsRetVal SetCheckExtendedKeyUsage(nsd_t __attribute__((unused)) * pNsd, int ChkExtendedKeyUsage) {
+-    DEFiRet;
+-    if (ChkExtendedKeyUsage != 0) {
++/* Set the driver certificate extended key usage check setting.
 + * 0 - ignore contents of extended key usage
 + * 1 - verify that cert contents is compatible with appropriate OID
-  */
- static rsRetVal
- SetCheckExtendedKeyUsage(nsd_t __attribute__((unused)) *pNsd, int ChkExtendedKeyUsage)
- {
- 	DEFiRet;
--	if(ChkExtendedKeyUsage != 0) {
-+	nsd_ossl_t *pThis = (nsd_ossl_t*) pNsd;
++ */
++static rsRetVal SetCheckExtendedKeyUsage(nsd_t *pNsd, int ChkExtendedKeyUsage) {
++    DEFiRet;
++    nsd_ossl_t *pThis = (nsd_ossl_t *)pNsd;
 +
-+	ISOBJ_TYPE_assert((pThis), nsd_ossl);
-+	if(ChkExtendedKeyUsage != 0 && ChkExtendedKeyUsage != 1) {
- 		LogError(0, RS_RET_VALUE_NOT_SUPPORTED, "error: driver ChkExtendedKeyUsage %d "
- 				"not supported by ossl netstream driver", ChkExtendedKeyUsage);
- 		ABORT_FINALIZE(RS_RET_VALUE_NOT_SUPPORTED);
- 	}
-+
-+	pThis->dataTypeCheck = ChkExtendedKeyUsage;
++    ISOBJ_TYPE_assert((pThis), nsd_ossl);
++    if (ChkExtendedKeyUsage != OSSL_EKU_NONE &&
++        ChkExtendedKeyUsage != OSSL_EKU_ENABLED) {
+         LogError(0, RS_RET_VALUE_NOT_SUPPORTED,
+                  "error: driver ChkExtendedKeyUsage %d "
+                  "not supported by ossl netstream driver",
+                  ChkExtendedKeyUsage);
+         ABORT_FINALIZE(RS_RET_VALUE_NOT_SUPPORTED);
+     }
++    pThis->pNetOssl->ekuCheck = ChkExtendedKeyUsage;
 +
  finalize_it:
- 	RETiRet;
+     RETiRet;
  }
-@@ -2301,7 +2328,7 @@ pIf->SetKeepAliveIntvl = SetKeepAliveInt
- 	pIf->SetKeepAliveProbes = SetKeepAliveProbes;
- 	pIf->SetKeepAliveTime = SetKeepAliveTime;
- 	pIf->SetGnutlsPriorityString = SetGnutlsPriorityString; /* we don't NEED this interface! */
--	pIf->SetCheckExtendedKeyUsage = SetCheckExtendedKeyUsage; /* we don't NEED this interface! */
-+	pIf->SetCheckExtendedKeyUsage = SetCheckExtendedKeyUsage;
- 	pIf->SetPrioritizeSAN = SetPrioritizeSAN; /* we don't NEED this interface! */
- 	pIf->SetTlsVerifyDepth = SetTlsVerifyDepth;
- 	pIf->SetTlsCAFile = SetTlsCAFile;
---- rsyslog-8.2308.0/runtime/nsd_ossl.h
-+++ rsyslog-8.2308.0/runtime/nsd_ossl.h
-@@ -65,6 +65,10 @@ OSSL_EXPIRED_PERMIT = 0,
- 		OSSL_EXPIRED_DENY = 1,
- 		OSSL_EXPIRED_WARN = 2
- 	} permitExpiredCerts;
-+	enum {
-+		OSSL_NONE = 0,
-+		OSSL_PURPOSE = 1
-+	} dataTypeCheck;
- 	osslRtryCall_t rtryCall;/**< what must we retry? */
- 	int rtryOsslErr;	/**< store ssl error code into like SSL_ERROR_WANT_READ or SSL_ERROR_WANT_WRITE */
- 	int bIsInitiator;	/**< 0 if socket is the server end (listener), 1 if it is the initiator */
+--- rsyslog-8.2608.0/tests/Makefile.am
++++ rsyslog-8.2608.0/tests/Makefile.am
+@@ -1928,6 +1928,8 @@
+ 	imtcp-tls-ossl-error-key.sh
+ 
+ TESTS_OSSL_OPENSSL = \
++	imtcp-tls-ossl-eku.sh \
++	omfwd-tls-ossl-eku.sh \
+ 	imtcp-tls-ossl-crl.sh \
+ 	imtcp-tls-ossl-basic.sh \
+ 	imtcp-tls-ossl-basic-stress.sh \
+@@ -2559,6 +2561,7 @@
+ EXTRA_DIST += $(TESTS_MBEDTLS_VALGRIND)
+ EXTRA_DIST += $(TESTS_OSSL)
+ EXTRA_DIST += $(TESTS_OSSL_OPENSSL)
++EXTRA_DIST += tls-ossl-eku-common.sh
+ EXTRA_DIST += $(TESTS_OSSL_OPENSSL_VALGRIND)
+ EXTRA_DIST += $(TESTS_OSSL_OPENSSL_SNI)
+ EXTRA_DIST += $(TESTS_OSSL_WOLFSSL)
+diff --git a/rsyslog-8.2608.0/tests/imtcp-tls-ossl-eku.sh b/rsyslog-8.2608.0/tests/imtcp-tls-ossl-eku.sh
+new file mode 100755
+--- /dev/null
++++ rsyslog-8.2608.0/tests/imtcp-tls-ossl-eku.sh
+@@ -0,0 +1,4 @@
++#!/bin/bash
++# Verify client certificate EKU at an OpenSSL-based rsyslog receiver.
++export EKU_ROLE=receiver
++. ${srcdir:=.}/tls-ossl-eku-common.sh
+diff --git a/rsyslog-8.2608.0/tests/omfwd-tls-ossl-eku.sh b/rsyslog-8.2608.0/tests/omfwd-tls-ossl-eku.sh
+new file mode 100755
+--- /dev/null
++++ rsyslog-8.2608.0/tests/omfwd-tls-ossl-eku.sh
+@@ -0,0 +1,4 @@
++#!/bin/bash
++# Verify server certificate EKU at an OpenSSL-based rsyslog sender.
++export EKU_ROLE=sender
++. ${srcdir:=.}/tls-ossl-eku-common.sh
+--- /dev/null
++++ rsyslog-8.2608.0/tests/tls-ossl-eku-common.sh
+@@ -0,0 +1,148 @@
++#!/bin/bash
++# Shared sender/receiver tests for OpenSSL certificate Extended Key Usage (aka EKU).
++#
++# 1. Initialize the rsyslog testbench through diag.sh.
++# 2. Create a temporary CA and certificates with serverAuth, clientAuth,
++#    or no EKU extension.
++# 3. Test correct EKU, missing EKU with checking enabled and disabled,
++#    and wrong EKU.
++# 4. Start local TLS receiver and forwarding sender instances, enabling
++#    EKU checking only on the side selected by the wrapper script.
++# 5. Inject a unique message and verify delivery and the EKU-check trace,
++#    or wait up to 20 seconds for the expected rejection diagnostic.
++# 6. Stop both instances without waiting for their queues to empty and
++#    verify that rejected messages were not delivered.
++
++. ${srcdir:=.}/diag.sh init
++check_command_available openssl
++
++workdir="$RSYSLOG_DYNNAME.eku"
++mkdir -p "$workdir"
++export RSYSLOG_DEBUG="debug nostdout noprintmutexaction"
++
++cat >"$workdir/ca.ext" <<'EOF'
++basicConstraints=critical,CA:TRUE
++keyUsage=critical,keyCertSign,cRLSign
++EOF
++openssl req -new -newkey rsa:2048 -nodes -subj /CN=EKU-Test-CA \
++	-keyout "$workdir/ca.key" -out "$workdir/ca.csr" || error_exit 1
++openssl x509 -req -in "$workdir/ca.csr" -signkey "$workdir/ca.key" \
++	-days 1 -sha256 -extfile "$workdir/ca.ext" \
++	-out "$workdir/ca.pem" || error_exit 1
++
++# Reuse a key and CSR; only the certificate's EKU differs between cases.
++openssl req -new -newkey rsa:2048 -nodes -subj /CN=localhost \
++	-keyout "$workdir/peer.key" -out "$workdir/peer.csr" || error_exit 1
++for purpose in serverAuth clientAuth none; do
++	cat >"$workdir/peer.ext" <<'EOF'
++basicConstraints=CA:FALSE
++keyUsage=digitalSignature,keyEncipherment
++subjectAltName=DNS:localhost,IP:127.0.0.1
++EOF
++	if [ "$purpose" != none ]; then
++		printf 'extendedKeyUsage=%s\n' "$purpose" >>"$workdir/peer.ext"
++	fi
++	openssl x509 -req -in "$workdir/peer.csr" \
++		-CA "$workdir/ca.pem" -CAkey "$workdir/ca.key" -CAcreateserial \
++		-days 1 -sha256 -extfile "$workdir/peer.ext" \
++		-out "$workdir/$purpose.pem" || error_exit 1
++done
++
++wait_for_eku_result() {
++	local pattern=$1 file=$2 deadline=$((SECONDS + 20))
++	while [ "$SECONDS" -lt "$deadline" ]; do
++		if grep -E "$pattern" "$file" >/dev/null 2>&1; then
++			return
++		fi
++		sleep 1
++	done
++	cat "$file"
++	error_exit 1
++}
++
++for scenario in valid missing-enabled missing-disabled wrong; do
++	printf 'EKU role=%s case=%s\n' "$EKU_ROLE" "$scenario"
++	server_cert=serverAuth
++	client_cert=clientAuth
++	receiver_check=off
++	sender_check=off
++	check=on
++	expected=accept
++	case "$scenario" in
++		valid) peer_cert=$([ "$EKU_ROLE" = receiver ] && printf clientAuth || printf serverAuth) ;;
++		missing-enabled) peer_cert=none; expected=reject ;;
++		missing-disabled) peer_cert=none; check=off ;;
++		wrong) peer_cert=$([ "$EKU_ROLE" = receiver ] && printf serverAuth || printf clientAuth); expected=reject ;;
++	esac
++	if [ "$EKU_ROLE" = receiver ]; then
++		client_cert=$peer_cert
++		receiver_check=$check
++		checked_log="$workdir/$scenario.receiver.debug"
++	else
++		server_cert=$peer_cert
++		sender_check=$check
++		checked_log="$workdir/$scenario.sender.debug"
++	fi
++	capture="$workdir/$scenario.messages"
++	port_file="$workdir/$scenario.port"
++	token="eku-$EKU_ROLE-$scenario"
++
++	export RSYSLOG_DEBUGLOG="$workdir/$scenario.receiver.debug"
++	export RS_REDIR="2>>$workdir/$scenario.receiver.stderr"
++	generate_conf 2
++	add_conf '
++global(defaultNetstreamDriver="ossl"
++ defaultNetstreamDriverCAFile="'$workdir'/ca.pem"
++ defaultNetstreamDriverCertFile="'$workdir'/'$server_cert'.pem"
++ defaultNetstreamDriverKeyFile="'$workdir'/peer.key")
++module(load="../plugins/imtcp/.libs/imtcp"
++ StreamDriver.Name="ossl" StreamDriver.Mode="1"
++ StreamDriver.AuthMode="x509/certvalid"
++ StreamDriver.CheckExtendedKeyPurpose="'$receiver_check'")
++input(type="imtcp" address="127.0.0.1" port="0"
++ listenPortFileName="'$port_file'")
++if $msg contains "'$token'" then action(type="omfile" file="'$capture'")
++' 2
++	startup 2
++	assign_file_content server_port "$port_file"
++	export RSYSLOG_DEBUGLOG="$workdir/$scenario.sender.debug"
++	export RS_REDIR="2>>$workdir/$scenario.sender.stderr"
++	generate_conf
++	add_conf '
++global(defaultNetstreamDriver="ossl"
++ defaultNetstreamDriverCAFile="'$workdir'/ca.pem"
++ defaultNetstreamDriverCertFile="'$workdir'/'$client_cert'.pem"
++ defaultNetstreamDriverKeyFile="'$workdir'/peer.key")
++if $msg contains "'$token'" then action(type="omfwd"
++ target="127.0.0.1" port="'$server_port'" protocol="tcp"
++ StreamDriver="ossl" StreamDriverMode="1"
++ StreamDriverAuthMode="x509/certvalid"
++ StreamDriver.CheckExtendedKeyPurpose="'$sender_check'")
++'
++	startup
++	injectmsg_literal "<165>1 2003-03-01T01:00:00.000Z host app - - - $token"
++	if [ "$expected" = accept ]; then
++		wait_for_eku_result "$token" "$capture"
++		if [ "$check" = on ]; then
++			content_check "eku check passed" "$checked_log"
++		fi
++	else
++		if [ "$scenario" = missing-enabled ]; then
++			# An absent EKU passes ordinary chain verification, exercising our check.
++			wait_for_eku_result "eku check failed" "$checked_log"
++		else
++			# OpenSSL itself can reject wrong-purpose certificates before our check.
++			wait_for_eku_result "eku check failed|certificate invalid|certificate verify failed|unsupported certificate purpose" "$checked_log"
++		fi
++	fi
++	# A rejected TLS connection may leave messages queued for retry.
++	# Shut down without waiting for the sender's queue to empty.
++	shutdown_immediate
++	wait_shutdown
++	shutdown_immediate 2
++	wait_shutdown 2
++	if [ "$expected" = reject ] && grep -F "$token" "$capture" >/dev/null 2>&1; then
++		error_exit 1
++	fi
++done
++exit_test
+--- rsyslog-8.2608.0/doc/source/concepts/ns_ossl.rst
++++ rsyslog-8.2608.0/doc/source/concepts/ns_ossl.rst
+@@ -74,6 +74,30 @@
+       anon cipher will be used.
+ 
+ 
++CheckExtendedKeyPurpose
++=======================
++
++``StreamDriver.CheckExtendedKeyPurpose`` controls an additional check of the
++peer certificate's Extended Key Usage (EKU) extension. It is disabled by
++default (``off``).
++
++When enabled (``on``), the certificate must explicitly permit the peer's TLS
++role:
++
++-  An rsyslog receiver requires ``clientAuth`` (OID 1.3.6.1.5.5.7.3.2) in the
++   connecting client's certificate.
++-  An rsyslog sender requires ``serverAuth`` (OID 1.3.6.1.5.5.7.3.1) in the
++   remote server's certificate.
++
++Certificates with no EKU extension or without the required role-specific
++purpose are rejected. A certificate containing both purposes satisfies this
++check for either role.
++
++Setting this option to ``off`` disables only this additional check. It does
++not disable other certificate checks performed by the authentication mode
++or OpenSSL, which may still reject a wrong-purpose certificate.
++
++
+ PrioritizeSAN
+ =============
+ 
+--- rsyslog-8.2608.0/doc/source/reference/parameters/imtcp-streamdriver-checkextendedkeypurpose.rst
++++ rsyslog-8.2608.0/doc/source/reference/parameters/imtcp-streamdriver-checkextendedkeypurpose.rst
+@@ -31,6 +31,15 @@
+ 
+ The same-named input parameter can override this module setting.
+ 
++For the OpenSSL (``ossl``) driver, enabling this option requires the connecting
++client's certificate to explicitly include ``clientAuth`` in its Extended Key
++Usage (EKU) extension. Certificates with no EKU extension or without
++``clientAuth`` are rejected. Checking is disabled by default; setting it to
++``off`` does not disable other certificate validation performed by OpenSSL
++or the selected authentication mode.
++
++See :doc:`../../concepts/ns_ossl` for the OpenSSL driver's EKU requirements.
++
+ 
+ Module usage
+ ------------
+@@ -53,4 +62,3 @@
+ See also
+ --------
+ See also :doc:`../../configuration/modules/imtcp`.
+-
+--- rsyslog-8.2608.0/doc/source/configuration/modules/omfwd.rst
++++ rsyslog-8.2608.0/doc/source/configuration/modules/omfwd.rst
+@@ -964,6 +964,15 @@
+ Whether to check also purpose value in extended fields part of certificate
+ for compatibility with rsyslog operation. (driver-specific)
+ 
++For the OpenSSL (``ossl``) driver, setting this option to ``on`` requires the
++remote server's certificate to explicitly include ``serverAuth`` in its
++Extended Key Usage (EKU) extension. Certificates with no EKU extension or
++without ``serverAuth`` are rejected. The default is ``off``, which disables
++only this additional check; OpenSSL and the selected authentication mode may
++still reject the certificate for other validation failures.
++
++See :doc:`../../concepts/ns_ossl` for the OpenSSL driver's EKU requirements.
++
+ 
+ StreamDriver.PrioritizeSAN
+ ^^^^^^^^^^^^^^^^^^^^^^^^^^

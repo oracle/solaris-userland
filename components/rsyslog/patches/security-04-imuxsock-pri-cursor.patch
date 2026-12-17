@@ -1,0 +1,22 @@
+Upstream commit: https://github.com/rsyslog/rsyslog/commit/ce64d91470eefb945e7ce56efefdf043e3ee2a73
+
+Keep the PRI cursor aligned while limiting numeric accumulation.
+Apply after the initial PRI digit limit.
+
+Source-only backport for rsyslog 8.2608.0.
+
+diff --git a/plugins/imuxsock/imuxsock.c b/plugins/imuxsock/imuxsock.c
+index 3002d1dea5..f6ede59500 100644
+--- a/plugins/imuxsock/imuxsock.c
++++ b/plugins/imuxsock/imuxsock.c
+@@ -979,8 +979,8 @@ static rsRetVal SubmitMsg(uchar *pRcv, int lenRcv, lstn_t *pLstn, struct ucred *
+     parse++;
+     pri = 0;
+     priDigitCount = 0;
+-    while (offs < lenMsg && priDigitCount < 3 && isdigit(*parse)) {
+-        pri = pri * 10 + *parse - '0';
++    while (offs < lenMsg && isdigit(*parse)) {
++        if (priDigitCount < 3) pri = pri * 10 + *parse - '0';
+         ++parse;
+         ++offs;
+         ++priDigitCount;

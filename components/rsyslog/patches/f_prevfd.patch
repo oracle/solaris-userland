@@ -1,33 +1,41 @@
 #
-# F_PREVFD is mostly Solaris feature and so it does not seems to be
-# interesting for upstream.
+# When rsyslog is daemonized it tries to close all unnecessary open file
+# descriptors. On Solaris use /proc/<PID>/fd instead of /proc/self/fd to find
+# open FDs.
+#
+# If proc directory enumeration is unavailable, as a fallback up F_PREVFD to
+# find the highest open descriptor instead of getdtablesize(). This a) avoids
+# unnecessary scanning of unused descriptor numbers up to the RLIMIT_NOFILE and
+# b) also closes descriptors above RLIMIT_NOFILE should there be any.
 #
 
---- rsyslog-8.2308.0/tools/rsyslogd.c
-+++ rsyslog-8.2308.0/tools/rsyslogd.c
-@@ -29,6 +29,7 @@ #include <sys/types.h>
- #include <sys/wait.h>
- #include <unistd.h>
- #include <errno.h>
-+#include <fcntl.h>
- #ifdef ENABLE_LIBLOGGING_STDLOG
- #  include <liblogging/stdlog.h>
- #else
-@@ -414,10 +415,15 @@ }
- #endif
+--- rsyslog-8.2608.0/tools/rsyslogd.c
++++ rsyslog-8.2608.0/tools/rsyslogd.c
+@@ -531,7 +531,10 @@
+     close(0); /* always close stdin, we do not need it */
  
- 	/* close unnecessary open files */
++    char procdir[64];
++    snprintf(procdir, sizeof(procdir), "/proc/%ld/fd", (long)getpid());
++
+     /* try Linux, Cygwin, NetBSD */
+-    if (close_unneeded_open_files("/proc/self/fd", beginClose, parentPipeFD) != 0) {
++    if (close_unneeded_open_files(procdir, beginClose, parentPipeFD) != 0) {
+         /* try MacOS, FreeBSD */
+         if (close_unneeded_open_files("/proc/fd", beginClose, parentPipeFD) != 0) {
+             /* did not work out, so let's close everything... */
+@@ -545,11 +548,15 @@
+             }
+             beginClose = endClose + 1;
 +#if defined(F_PREVFD)
-+	const int endClose = fcntl(INT_MAX, F_PREVFD) + 1;
++            endClose = fcntl(INT_MAX, F_PREVFD) + 1;
 +#else
- 	const int endClose = getdtablesize();
+             endClose = getdtablesize();
 +#endif
-+	const int dbgfd = dbgGetDbglogFd();
- 	close(0);
--	for(int i = beginClose ; i <= endClose ; ++i) {
--		if((i != dbgGetDbglogFd()) && (i != parentPipeFD)) {
-+	for(int i = beginClose ; i < endClose ; ++i) {
-+		if((i != dbgfd) && (i != parentPipeFD)) {
- 			  aix_close_it(i); /* AIXPORT */
- 		}
- 	}
+ #if defined(HAVE_CLOSE_RANGE)
+             if (close_range(beginClose, endClose, 0) != 0) {
+                 dbgprintf("errno %d after close_range(), fallback to loop\n", errno);
+ #endif
+                 for (int i = beginClose; i <= endClose; ++i) {
+                     aix_close_it(i); /* AIXPORT */
+                 }
+ #if defined(HAVE_CLOSE_RANGE)

@@ -1,0 +1,16 @@
+Submitted at: https://github.com/rsyslog/rsyslog/pull/8186
+
+Include config.h to define __EXTENSIONS__ so that <string.h> declares
+strdup() in strict C99 mode on Solaris.
+
+--- rsyslog-8.2608.0/tests/openssl_mtls_server.c
++++ rsyslog-8.2608.0/tests/openssl_mtls_server.c
+@@ -24,6 +24,8 @@
+  * A copy of the GPL can be found in the file "COPYING" in this distribution.
+  */
+ 
++#include "config.h"
++
+ #include <arpa/inet.h>
+ #include <netdb.h>
+ #include <openssl/conf.h>

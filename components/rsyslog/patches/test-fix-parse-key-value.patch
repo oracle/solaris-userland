@@ -1,0 +1,54 @@
+Upstream commit: https://github.com/rsyslog/rsyslog/commit/98c04a1cbc540a74a2d6c7951232417c3c3b6dd1
+
+From 98c04a1cbc540a74a2d6c7951232417c3c3b6dd1 Mon Sep 17 00:00:00 2001
+From: Rainer Gerhards <rgerhards@adiscon.com>
+Date: Fri, 6 Nov 2026 17:05:06 +0100
+Subject: [PATCH] tests: keep literal local queue stats bounds intact
+
+Why:
+Timestamp day fields must not change a numeric comparison bound.
+On November 6, the timestamp token 6 erased the literal bound 6,
+so an internal queue count of 7 never satisfied the wait helper.
+
+Impact:
+Local queue stats waits behave consistently across calendar days.
+
+Before/After:
+A matching timestamp day no longer replaces a literal RHS bound.
+
+Technical Overview:
+Only parse key=value fields as counters. Resolve the RHS from a
+counter field only when the caller supplied a counter name.
+Keep the strict greater-than comparison and missing-counter checks.
+Synthetic old/new helper checks cover day 6 and day 7, named RHS,
+equal and smaller counts, and missing RHS counters.
+
+With the help of AI-Agents: Codex
+---
+ tests/local-queue-common.sh | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/tests/local-queue-common.sh b/tests/local-queue-common.sh
+index 61386dd718..609b156374 100755
+--- a/tests/local-queue-common.sh
++++ b/tests/local-queue-common.sh
+@@ -38,6 +38,7 @@ localq_wait_stats() {
+ }
+ 
+ # Wait for a numeric counter to exceed another counter or a literal bound.
++# Only key=value tokens are counters; timestamp fields must not replace a bound.
+ # Callers establish a stable phase: for example the held dedicated callback
+ # fixes BE active holdings while any producer may add pending BE inventory.
+ localq_wait_stats_greater() {
+@@ -49,9 +50,9 @@ localq_wait_stats_greater() {
+         read -r left_count right_count < <(printf '%s\n' "$line" | awk -v lhs="$left" -v rhs="$right" '
+             BEGIN { r = rhs ~ /^[0-9]+$/ ? rhs : "" }
+             { for (i = 1; i <= NF; ++i) {
+-                split($i, field, "=")
++                if (split($i, field, "=") != 2) continue
+                 if (field[1] == lhs) l = field[2]
+-                if (field[1] == rhs) r = field[2]
++                if (rhs !~ /^[0-9]+$/ && field[1] == rhs) r = field[2]
+             } }
+             END { print l, r }')
+         if [[ "$left_count" =~ ^[0-9]+$ && "$right_count" =~ ^[0-9]+$ ]] &&

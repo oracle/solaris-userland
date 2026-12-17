@@ -1,0 +1,31 @@
+Sent to upstream at: https://github.com/rsyslog/rsyslog/pull/8187
+
+Cast &udpRcvr to const struct sockaddr * as required by POSIX sendto().
+Without the cast, compilers can reject the incompatible pointer type.
+For example, GCC 16 on Solaris reports:
+
+error: passing argument 5 of ‘sendto’ from incompatible pointer type
+       [-Wincompatible-pointer-types]
+note: expected ‘const struct sockaddr *’ but argument is of type
+      ‘struct sockaddr_in *’
+
+glibc accepts the uncast pointer when GNU extensions are enabled through
+a transparent union. The cast avoids relying on that extension.
+
+References:
+- POSIX sendto(): https://pubs.opengroup.org/onlinepubs/9799919799/functions/sendto.html
+- glibc socket argument declarations: https://github.com/bminor/glibc/blob/master/socket/sys/socket.h#L54-L85
+- GCC transparent_union attribute: https://gcc.gnu.org/onlinedocs/gcc/Common-Attributes.html#index-transparent_005funion-type-attribute
+
+--- rsyslog-8.2608.0/tests/tcpflood.c
++++ rsyslog-8.2608.0/tests/tcpflood.c
+@@ -971,7 +971,8 @@
+             }
+             lenSend = sendPlainTCP(socknum, buf, lenBuf, &error_number);
+         } else if (transport == TP_UDP) {
+-            lenSend = sendto(udpsockout, buf, lenBuf, 0, &udpRcvr, sizeof(udpRcvr));
++            lenSend = sendto(udpsockout, buf, lenBuf, 0,
++                (const struct sockaddr *)&udpRcvr, sizeof(udpRcvr));
+             error_number = errno;
+         } else if (transport == TP_TLS) {
+             if (sockArray[socknum] == -1) {
