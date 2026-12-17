@@ -1,0 +1,138 @@
+From 56af1fcb2681f267c6b3a5c9cb52278c0ac33655
+Author: Paul Eggert <eggert@cs.ucla.edu>
+Date: 2026-12-15T11:41:48-08:00
+Subject: gzip: fix unwanted deletion of files
+
+Problem and partial fix reported by Petr Sumbera (Bug#82424).
+* gzip.c (treat_file): Don’t remove corrupt input files.
+Move the close of the output file to inside the critical section,
+using remove_ofname_fd == -2 to mark a file closed but not removed.
+Do not worry if unlinkat fails with ENOENT, as that merely means
+someone else removed the input file that we wanted removed anyway.
+(remove_output_file, finish_up_gzip): If remove_ofname_fd == -2,
+remove the output file without closing it.
+
+Source changes adapted to gzip 1.15. Retains the 1.15 copy_stat interface.
+The NEWS entry targets the upstream development branch.
+
+https://lists.gnu.org/archive/html/bug-gzip/2026-12/msg00023.html
+
+diff --git a/gzip.c b/gzip.c
+index 220f6fc..0bf3c11 100644
+--- a/gzip.c
++++ b/gzip.c
+@@ -242,7 +242,9 @@ struct timespec time_stamp;
+ static sigset_t caught_signals;
+ 
+ /* If remove_ofname_fd is nonnegative, close it and call
+-   unlinkat (remove_ofname_dfd, remove_ofname, 0) on error.  */
++   unlinkat (remove_ofname_dfd, remove_ofname, 0) on error.
++   If it is -2, do just the unlinkat on error.
++   If it is -1, do neither on error.  */
+ static int volatile remove_ofname_fd = -1;
+ static int volatile remove_ofname_dfd = AT_FDCWD;
+ static char volatile remove_ofname[MAX_PATH_LEN];
+@@ -1065,43 +1067,47 @@ treat_file (int parentfd, char *iname)
+         return;
+       }
+ 
++    if (method == -1)
++      {
++        if (!to_stdout)
++          remove_output_file (false);
++        return;
++      }
++
+     if (!to_stdout)
+       {
+         copy_stat (&istat);
+ 
+-        int sfd = parentfd < 0 ? syncdfd : parentfd;
+-
+-        if ((synchronous
+-             && ((0 <= sfd && fdatasync (sfd) < 0
+-                  && ((errno != EINVAL && errno != EBADF)
+-                      || (fsync (sfd) < 0 && errno != EINVAL)))
+-                 || (fsync (ofd) < 0 && errno != EINVAL)))
+-            || close (ofd) < 0)
+-          write_error ();
++        if (synchronous)
++          {
++            int sfd = parentfd < 0 ? syncdfd : parentfd;
++            if ((0 <= sfd && fdatasync (sfd) < 0
++                 && ((errno != EINVAL && errno != EBADF)
++                     || (fsync (sfd) < 0 && errno != EINVAL)))
++                || (fsync (ofd) < 0 && errno != EINVAL))
++              write_error ();
++          }
+ 
+-        if (!keep)
++        sigset_t oldset;
++        sigprocmask (SIG_BLOCK, &caught_signals, &oldset);
++        int close_errno = close (ofd) < 0 ? errno : 0;
++        remove_ofname_fd = close_errno ? -2 : -1;
++        int unlink_errno = ENOENT;
++        if (!close_errno && !keep)
+           {
+-            sigset_t oldset;
+-            int unlink_errno;
+             int atfd = !USE_ATFUNCS ? -1 : parentfd < 0 ? dfd : parentfd;
+             char *ifbase = atfd < 0 ? ifname : last_component (ifname);
+-
+-            sigprocmask (SIG_BLOCK, &caught_signals, &oldset);
+-            remove_ofname_fd = -1;
+-            unlink_errno = unlinkat (atfd, ifbase, 0) < 0 ? errno : 0;
+-            sigprocmask (SIG_SETMASK, &oldset, NULL);
+-
+-            if (unlink_errno)
+-              WARN ((stderr, "%s: %s: %s\n", program_name, quotef (ifname),
+-                     strerror (unlink_errno)));
++            if (unlinkat (atfd, ifbase, 0) < 0)
++              unlink_errno = errno;
+           }
+-      }
++        sigprocmask (SIG_SETMASK, &oldset, NULL);
+ 
+-    if (method == -1) {
+-        if (!to_stdout)
+-          remove_output_file (false);
+-        return;
+-    }
++        if (close_errno)
++          write_err (close_errno);
++        if (unlink_errno != ENOENT)
++          WARN ((stderr, "%s: %s: %s\n", program_name, quotef (ifname),
++                 strerror (unlink_errno)));
++      }
+ 
+     /* Display statistics */
+     if(verbose) {
+@@ -2150,7 +2156,7 @@ remove_output_file (bool signals_already_blocked)
+   int fd;
+ 
+   fd = remove_ofname_fd;
+-  if (0 <= fd)
++  if (fd != -1)
+     {
+       char fname[MAX_PATH_LEN];
+       volatile_strcpy (fname, remove_ofname);
+@@ -2158,7 +2164,8 @@ remove_output_file (bool signals_already_blocked)
+       if (!signals_already_blocked)
+         sigprocmask (SIG_BLOCK, &caught_signals, &oldset);
+       remove_ofname_fd = -1;
+-      close (fd);
++      if (0 <= fd)
++        close (fd);
+       unlinkat (remove_ofname_dfd, fname, 0);
+       if (!signals_already_blocked)
+         sigprocmask (SIG_SETMASK, &oldset, NULL);
+@@ -2171,8 +2178,7 @@ remove_output_file (bool signals_already_blocked)
+ void
+ finish_up_gzip (int exitcode)
+ {
+-  if (0 <= remove_ofname_fd)
+-    remove_output_file (false);
++  remove_output_file (false);
+   do_exit (exitcode);
+ }
+ void

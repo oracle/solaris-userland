@@ -1,0 +1,66 @@
+From f2d695ebc4f934361498f11dd18cc43246113b67
+Author: Paul Eggert <eggert@cs.ucla.edu>
+Date: 2026-12-15T18:15:53-08:00
+Subject: gzip: reset unzip state between inputs
+
+Problem and initial fix reported by Petr Sumbera (Bug#82424).
+* gzip.c (get_method): Reset the ZIP state if this is the
+first call for an input file and the unzip method is used.
+* unzip.c (unzip_reset): New function.
+(check_zipfile): Use it here too.
+
+Source changes adapted to gzip 1.15.
+
+https://lists.gnu.org/archive/html/bug-gzip/2026-12/msg00023.html
+
+diff --git a/gzip.c b/gzip.c
+index 0bf3c11..17d789e 100644
+--- a/gzip.c
++++ b/gzip.c
+@@ -1594,6 +1594,8 @@ get_method (int in, bool first)
+             return -1;
+         }
+         work = unzip;
++        if (first)
++          unzip_reset ();
+         flags  = (uch)get_byte();
+ 
+         if ((flags & ENCRYPTED) != 0) {
+diff --git a/gzip.h b/gzip.h
+index 7941e89..46e613e 100644
+--- a/gzip.h
++++ b/gzip.h
+@@ -264,6 +264,7 @@ extern int file_read  (char *buf,  unsigned size);
+ 
+         /* in unzip.c */
+ extern ulg unzip_crc;
++extern void unzip_reset (void);
+ extern int unzip      (int in, int out);
+ extern int check_zipfile (int in);
+ 
+diff --git a/unzip.c b/unzip.c
+index e3d40b6..8d03b28 100644
+--- a/unzip.c
++++ b/unzip.c
+@@ -64,6 +64,13 @@ static int ext_header = 0; /* set if extended local header */
+ static ulg orig_crc;       /* CRC from gzip trailer or zip local header */
+ static ulg orig_len;       /* uncompressed length from trailer or header */
+ 
++/* Clear ZIP state before parsing a new input.  */
++void
++unzip_reset (void)
++{
++  ext_header = pkzip = 0;
++}
++
+ /* Check zip file and advance inptr to the start of the compressed data.
+    Return a null pointer on success, a diagnostic string otherwise.  */
+ static char const *
+@@ -134,6 +141,7 @@ bad_zipfile (void)
+ int
+ check_zipfile (int in)
+ {
++    unzip_reset ();
+     ifd = in;
+     char const *bad = bad_zipfile ();
+ 
