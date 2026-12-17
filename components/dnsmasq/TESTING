@@ -11,6 +11,34 @@ if [ "$(id -u)" -ne 0 ]; then
         exit 1
 fi
 
+error()
+{
+    printf 'TESTING: %s\n' "$*" >&2
+    exit 1
+}
+
+check_fixture_file()
+{
+    # Reject links (including dangling symlinks and hard links) and special files.
+    if [[ -L $1 ]] ||
+        { [[ -e $1 ]] && [[ $(find "$1" -prune -type f -links 1 -print) != "$1" ]]; }
+    then
+        error "Expected an absent or singly linked regular file at $1. Move the unexpected path aside and rerun."
+    fi
+}
+
+write_file()
+{
+    check_fixture_file "$1"
+    cat > "$1" || error "Cannot write $1. Check filesystem access and space."
+    chmod 0644 "$1" || error "Cannot set mode 0644 on $1. Check ownership and filesystem permissions."
+}
+
+cleanup_test_files()
+{
+    /bin/rm -rf "$test_dir"
+}
+
 echo ==========================================================================
 echo			DNS forwarder Testing
 echo ==========================================================================
@@ -24,33 +52,35 @@ svcadm disable -s svc:/network/dnsmasq:default
 svcs dns/server tftp/udp6 dhcp/server dhcp/bridge dhcp/relay 2>/dev/null
 
 echo "Preparing dnsmasq configuration".
-if [[ ! -f /etc/resolv.conf.dnsmasq ]]; then
-    cp /etc/resolv.conf /etc/resolv.conf.dnsmasq
+check_fixture_file /etc/resolv.conf.dnsmasq
+if [[ ! -e /etc/resolv.conf.dnsmasq ]]; then
+    cp /etc/resolv.conf /etc/resolv.conf.dnsmasq ||
+        error "Cannot copy /etc/resolv.conf to /etc/resolv.conf.dnsmasq. Check resolver and filesystem access."
 fi
-if [[ ! -f /etc/hosts.dnsmasq ]]; then
-    cp /etc/hosts /etc/hosts.dnsmasq
-    echo "192.168.57.1 dnsmasq1" >> /etc/hosts
-    echo "192.168.57.2 dnsmasq2" >> /etc/hosts
-fi
+chmod 0644 /etc/resolv.conf.dnsmasq ||
+    error "Cannot set mode 0644 on /etc/resolv.conf.dnsmasq. Check ownership and filesystem permissions."
 
-cat > /etc/dnsmasq.conf <<EOF
+test_dir=$(mktemp -d /var/tmp/dnsmasq-testing.XXXXXXXX) ||
+    error "Cannot create a temp directory in /var/tmp. Check filesystem access and space."
+trap cleanup_test_files EXIT
+trap 'exit 1' HUP INT TERM
+chmod 0755 "$test_dir" ||
+    error "Cannot set mode 0755 on $test_dir. Check filesystem permissions."
+
+write_file "$test_dir/hosts" <<EOF
+192.168.57.1 dnsmasq1
+192.168.57.2 dnsmasq2
+EOF
+
+write_file /etc/dnsmasq.conf <<EOF
 domain-needed	# Never forward plain names (without a dot or domain part)
 interface=lo0   # Use loopback interface only
 bind-interfaces # Do not bind to wildcard address.
 expand-hosts	# add domain onto short names
 domain=example.com
 resolv-file=/etc/resolv.conf.dnsmasq
+addn-hosts=$test_dir/hosts
 EOF
-
-# OPTIONAL: Change systems resolver to local host.
-# Note that if system is configured to use LDAP server then messages from
-# ldap_cachemgr will start occuring and it will change its status to Degraded
-# while it is unable to resolve the LDAP servers.
-# This step is optional as the dig commands below are directed to localhost.
-
-# svccfg -s svc:/network/dns/client:default \
-#       setprop config/nameserver = net_address: ::1
-# svcadm refresh -s svc:/network/dns/client
 
 # Enable dnsmasq as local resolver.
 svcadm enable -t -s svc:/network/dnsmasq:default
@@ -72,40 +102,36 @@ svcadm disable -s svc:/network/dnsmasq:default
 dig +short @127.0.0.1 dnsmasq2.example.com
 dig +short @::1 www.seznam.cz
 
-# Restore DNS configuration if changed above.
-if ! cmp /etc/resolv.conf.dnsmasq /etc/resolv.conf; then
-    cp /etc/resolv.conf.dnsmasq /etc/resolv.conf
-    /usr/sbin/nscfg import -f svc:/network/dns/client
-fi
-
 set +x
 echo "========================================================================"
 echo "                            TFTP test"
 echo "========================================================================"
 set -x
 
-# Writing dnsmasq configuration file.
-cat  >/etc/dnsmasq.conf <<EOF
+# Prepare a daemon-readable TFTP fixture in the test directory.
+mkdir -m 0755 "$test_dir/tftp" ||
+    error "Cannot create $test_dir/tftp with mode 0755. Check filesystem access and space."
+write_file "$test_dir/tftp/shout" <<EOF
+Hello world on $(date)
+EOF
+md5sum "$test_dir/tftp/shout"
+
+write_file /etc/dnsmasq.conf <<EOF
 interface=lo0
 enable-tftp
-tftp-root=/var/ftpd
+tftp-root=$test_dir/tftp
 tftp-no-fail
 EOF
-
-# Create data for tftp test
-mkdir -p /var/ftpd
-echo "Hello world on $(date)" > /var/ftpd/shout
-md5sum /var/ftpd/shout
 
 echo "Starting dnsmasq service"
 svcs svc:/network/dnsmasq:default
 svcadm enable -t -s svc:/network/dnsmasq:default
 
 tftp ::1 <<EOF
-get shout /tmp/shout
+get shout $test_dir/download
 EOF
-cat /tmp/shout
-md5sum /tmp/shout
+cat "$test_dir/download"
+md5sum "$test_dir/download"
 
 svcadm disable -s svc:/network/dnsmasq:default
 
@@ -141,11 +167,25 @@ cleanup_dhcp_test()
     dladm delete-etherstub "$DHCP_STUB" 2>/dev/null
 }
 
+wait_for_address()
+{
+    local net=$1 attempt
+
+    for attempt in {1..30}; do
+        [[ $(ipadm show-addr -p -o state "$net/v4") == ok ]] && break
+        sleep 1
+    done
+    if [[ $(ipadm show-addr -p -o state "$net/v4") != ok ]]; then
+        printf '%s\n' "$net/v4 did not reach state ok." >&2
+        exit 1
+    fi
+}
+
 echo Configuring a temporary etherstub and VNICs for dnsmasq DHCP testing
 echo -----------------------------------------------------------
 set -x
 cleanup_dhcp_test
-trap cleanup_dhcp_test EXIT
+trap 'cleanup_dhcp_test; cleanup_test_files' EXIT
 trap 'cleanup_dhcp_test; exit 1' HUP INT TERM
 
 dladm create-etherstub -t "$DHCP_STUB"
@@ -154,14 +194,15 @@ for net in $DHCP_CLIENTS; do
     dladm create-vnic -t -l "$DHCP_STUB" "$net"
 done
 
-ipadm create-ip -t "$DHCP_SERVER"
-ipadm create-addr -t -T static -a local=192.168.57.1/24 "$DHCP_SERVER/v4"
+ipadm create-ip -t "$DHCP_SERVER" || exit 1
+ipadm create-addr -t -T static -a local=192.168.57.1/24 "$DHCP_SERVER/v4" || exit 1
+wait_for_address "$DHCP_SERVER"
 
 svcadm disable -s svc:/network/dnsmasq:default
 /bin/rm -f /var/cache/dnsmasq.leases
 
 echo Writing dnsmasq configuration file.
-cat  >/etc/dnsmasq.conf <<EOF
+write_file /etc/dnsmasq.conf <<EOF
 domain-needed
 bogus-priv
 interface=$DHCP_SERVER
@@ -170,7 +211,7 @@ expand-hosts
 domain=example.com
 dhcp-range=192.168.57.50,192.168.57.150,12h
 enable-tftp
-tftp-root=/var/ftpd
+tftp-root=$test_dir/tftp
 tftp-no-fail
 log-dhcp
 resolv-file=/etc/resolv.conf.dnsmasq
@@ -183,21 +224,31 @@ svcadm enable -t -s svc:/network/dnsmasq:default
 # survive reboot.  The dhcp_inittab paramaters are being ignored to
 # prevent routing and DNS changes.
 for net in $DHCP_CLIENTS; do
-    ipadm create-ip -t "$net"
+    ipadm create-ip -t "$net" || exit 1
     ipadm create-addr -t -T dhcp -w 30 \
-        -p param-ignore-list=3,6,15,20 "$net/v4"
+        -p param-ignore-list=3,6,15,20 "$net/v4" || exit 1
+    wait_for_address "$net"
 done
 
 ipadm show-addr
 cat /var/cache/dnsmasq.leases
 
-ipadm delete-addr -r dnsclient2/v4
-ipadm delete-addr -r dnsclient3/v4
+ipadm delete-addr -r dnsclient2/v4 || exit 1
+ipadm delete-addr -r dnsclient3/v4 || exit 1
 ipadm show-addr
 cat /var/cache/dnsmasq.leases
 
-ipadm delete-addr -r dnsclient1/v4
+ipadm delete-addr -r dnsclient1/v4 || exit 1
+for attempt in {1..30}; do
+    [[ ! -s /var/cache/dnsmasq.leases ]] && break
+    sleep 1
+done
+if [[ -s /var/cache/dnsmasq.leases ]]; then
+    cat /var/cache/dnsmasq.leases
+    exit 1
+fi
 cleanup_dhcp_test
+cleanup_test_files
 trap - EXIT HUP INT TERM
 set +x
 echo ============================= EOF TESTING ===============================
