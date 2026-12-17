@@ -64,19 +64,20 @@ struct template_t {
  */
 
 int process_file(cups_file_t *inputfp, int (*parse_line)(char *, int, va_list args), ...) {
-	va_list args;
-
 	char line[8192];
 	size_t linenum = 0;
-	va_start(args, parse_line);
 
-	while (cupsFileGets(inputfp, line, sizeof(line)))
-		if (parse_line(line, linenum++, args)) {
-			va_end(args);
+	while (cupsFileGets(inputfp, line, sizeof(line))) {
+		va_list args;
+		int err;
+
+		va_start(args, parse_line);
+		err = parse_line(line, linenum++, args);
+		va_end(args);
+		if (err)
 			return 1;
-		}
+	}
 
-	va_end(args);
 	return 0;
 }
 
@@ -95,7 +96,7 @@ void free_template(struct template_t *template) {
 #define BANNER_HEADER	"TemplateBanner"
 #define BANNER_TRAILER	"TemplateTrailer"
 int parse_line_banner(char *line, int linenum, va_list args) {
-	static struct template_t *template = NULL;
+	struct template_t *template = va_arg(args, struct template_t *);
 
 	// header check
 	if (linenum == 0 && strcmp(line, BANNER_TYPE))
@@ -108,9 +109,6 @@ int parse_line_banner(char *line, int linenum, va_list args) {
 		int err = 0;
 		char *key = strsep(&line, " \t");
 		char *value = strsep(&line, " \t");
-
-		if (!template)
-			template = va_arg(args, struct template_t *);
 
 		if (!strcmp(key, BANNER_TEMPLATE)) {
 			if (!(template->template = strdup(value)))
@@ -139,7 +137,7 @@ int copy_to_output(char *line, int lineno, va_list args) {
 	cups_file_t *outputfp = va_arg(args, cups_file_t *);
 
 	if (cupsFilePrintf(outputfp, "%s\n", line) < 0)
-		FAIL("cupsFilePuts failed: %s.", strerror(errno));
+		FAIL("cupsFilePrintf failed: %s.", strerror(errno));
 
 	return 0;
 }

@@ -96,7 +96,7 @@ Trusted Extension implementation complete.
  
  /*
   * Local functions...
-@@ -1716,8 +1719,38 @@ if (!con->username[0])
+@@ -1721,8 +1724,38 @@ if (!con->username[0])
  #endif /* HAVE_AUTHORIZATION_H */
      {
        if (best->satisfy == CUPSD_AUTH_SATISFY_ALL || auth == CUPSD_AUTH_DENY)
@@ -288,7 +288,7 @@ Trusted Extension implementation complete.
  
  /*
   * Local functions...
-@@ -660,17 +665,38 @@ return (-1);
+@@ -668,17 +673,38 @@ return (-1);
    printer = cupsdFindDest(job->dest);
    attr    = ippFindAttribute(job->attrs, "job-sheets", IPP_TAG_NAME);
  
@@ -334,7 +334,7 @@ Trusted Extension implementation complete.
        return (-1);
  
      cupsdUpdateQuota(printer, job->username, 0, kbytes);
-@@ -679,6 +704,50 @@ }
+@@ -687,6 +712,50 @@ }
    return (0);
  }
  
@@ -385,7 +385,7 @@ Trusted Extension implementation complete.
  
  /*
   * 'accept_jobs()' - Accept print jobs to a printer.
-@@ -1195,6 +1264,17 @@ (void *)con, con->number, (void *)printe
+@@ -1208,6 +1277,17 @@ (void *)con, con->number, (void *)printe
  		  (void *)filetype, filetype ? filetype->super : "none",
  		  filetype ? filetype->type : "none");
  
@@ -403,7 +403,7 @@ Trusted Extension implementation complete.
   /*
    * Check remote printing to non-shared printer...
    */
-@@ -1239,6 +1319,50 @@ return (NULL);
+@@ -1252,6 +1332,50 @@ return (NULL);
    }
  #endif /* HAVE_TLS */
  
@@ -454,7 +454,7 @@ Trusted Extension implementation complete.
   /*
    * See if the printer is accepting jobs...
    */
-@@ -1536,6 +1660,19 @@ }
+@@ -1555,6 +1679,19 @@ }
  
    attr = ippFindAttribute(con->request, "requesting-user-name", IPP_TAG_NAME);
  
@@ -474,7 +474,7 @@ Trusted Extension implementation complete.
    job->dtype   = printer->type & (CUPS_PRINTER_CLASS | CUPS_PRINTER_REMOTE);
    job->attrs   = con->request;
    job->dirty   = 1;
-@@ -1597,7 +1734,7 @@ */
+@@ -1616,7 +1753,7 @@ */
  
      if (attr->value_tag != IPP_TAG_NAME ||
          attr->num_values != 1 ||
@@ -483,7 +483,7 @@ Trusted Extension implementation complete.
      {
       /*
        * Can't override the value if we aren't connected via localhost.
-@@ -1840,10 +1977,24 @@ */
+@@ -1859,10 +1996,24 @@ */
  
      if (!(printer->type & CUPS_PRINTER_REMOTE))
      {
@@ -510,7 +510,7 @@ Trusted Extension implementation complete.
        {
          cupsdSetJobState(job, IPP_JOB_ABORTED, CUPSD_JOB_PURGE,
  	                 "Aborting job because the start banner could not be "
-@@ -3042,6 +3193,15 @@ send_ipp_status(con, IPP_NOT_FOUND, _("J
+@@ -3092,6 +3243,15 @@ send_ipp_status(con, IPP_NOT_FOUND, _("J
      return;
    }
  
@@ -526,7 +526,7 @@ Trusted Extension implementation complete.
   /*
    * See if the job has been completed...
    */
-@@ -3514,6 +3674,16 @@ send_ipp_status(con, IPP_NOT_FOUND, _("J
+@@ -3566,6 +3726,16 @@ send_ipp_status(con, IPP_NOT_FOUND, _("J
      return;
    }
  
@@ -543,7 +543,7 @@ Trusted Extension implementation complete.
   /*
    * See if the job is owned by the requesting user...
    */
-@@ -6209,6 +6379,16 @@ send_ipp_status(con, IPP_NOT_FOUND, _("J
+@@ -6309,6 +6479,16 @@ send_ipp_status(con, IPP_NOT_FOUND, _("J
  	                jobid);
  	return;
        }
@@ -560,7 +560,7 @@ Trusted Extension implementation complete.
      }
      else
        job = NULL;
-@@ -6756,6 +6936,15 @@ }
+@@ -6865,6 +7045,15 @@ }
  
    exclude = cupsdGetPrivateAttrs(policy, con, printer, job->username);
  
@@ -576,7 +576,7 @@ Trusted Extension implementation complete.
   /*
    * Copy attributes...
    */
-@@ -7015,6 +7204,21 @@ strlcpy(username, get_username(con), siz
+@@ -7124,6 +7313,21 @@ strlcpy(username, get_username(con), siz
    else
      username[0] = '\0';
  
@@ -598,7 +598,7 @@ Trusted Extension implementation complete.
    ra = create_requested_array(con->request);
    for (job_attr = (char *)cupsArrayFirst(ra); job_attr; job_attr = (char *)cupsArrayNext(ra))
      if (strcmp(job_attr, "job-id") &&
-@@ -7083,6 +7287,14 @@ if (need_load_job && !job->attrs)
+@@ -7192,6 +7396,14 @@ if (need_load_job && !job->attrs)
        {
          cupsdLoadJob(job);
  
@@ -613,7 +613,7 @@ Trusted Extension implementation complete.
  	if (!job->attrs)
  	{
  	  cupsdLogMessage(CUPSD_LOG_DEBUG2, "get_jobs: No attributes for job %d", job->id);
-@@ -7151,7 +7363,11 @@ continue;
+@@ -7260,7 +7472,11 @@ continue;
  	}
        }
  
@@ -626,7 +626,7 @@ Trusted Extension implementation complete.
  	continue;
  
        if (count > 0)
-@@ -8258,6 +8474,15 @@ send_ipp_status(con, IPP_NOT_FOUND, _("J
+@@ -8368,6 +8584,15 @@ send_ipp_status(con, IPP_NOT_FOUND, _("J
      return;
    }
  
@@ -642,7 +642,7 @@ Trusted Extension implementation complete.
   /*
    * See if the job is owned by the requesting user...
    */
-@@ -8528,6 +8753,14 @@ */
+@@ -8638,6 +8863,14 @@ */
        send_ipp_status(con, IPP_NOT_FOUND, _("Job #%d does not exist."), jobid);
        return;
      }
@@ -657,7 +657,7 @@ Trusted Extension implementation complete.
      else
      {
       /*
-@@ -8550,6 +8783,27 @@ send_http_error(con, status, dprinter);
+@@ -8660,6 +8893,27 @@ send_http_error(con, status, dprinter);
      return;
    }
  
@@ -685,7 +685,7 @@ Trusted Extension implementation complete.
   /*
    * Now move the job or jobs...
    */
-@@ -9400,6 +9654,16 @@ send_ipp_status(con, IPP_NOT_FOUND, _("J
+@@ -9510,6 +9764,16 @@ send_ipp_status(con, IPP_NOT_FOUND, _("J
      return;
    }
  
@@ -702,7 +702,7 @@ Trusted Extension implementation complete.
   /*
    * See if job is "held"...
    */
-@@ -9628,6 +9892,15 @@ send_ipp_status(con, IPP_NOT_FOUND, _("J
+@@ -9738,6 +10002,15 @@ send_ipp_status(con, IPP_NOT_FOUND, _("J
      return;
    }
  
@@ -718,7 +718,7 @@ Trusted Extension implementation complete.
   /*
    * See if job is in any of the "completed" states...
    */
-@@ -9979,6 +10252,15 @@ send_ipp_status(con, IPP_NOT_FOUND, _("J
+@@ -10090,6 +10363,15 @@ send_ipp_status(con, IPP_NOT_FOUND, _("J
      return;
    }
  
@@ -734,7 +734,7 @@ Trusted Extension implementation complete.
    printer = cupsdFindDest(job->dest);
  
   /*
-@@ -10668,6 +10950,15 @@ send_ipp_status(con, IPP_NOT_FOUND, _("J
+@@ -10792,6 +11074,15 @@ send_ipp_status(con, IPP_NOT_FOUND, _("J
      return;
    }
  
@@ -750,7 +750,7 @@ Trusted Extension implementation complete.
   /*
    * See if the job has been completed...
    */
-@@ -11120,8 +11411,14 @@ cupsdSetString(&printer->job_sheets[0],
+@@ -11262,8 +11553,14 @@ cupsdSetString(&printer->job_sheets[0],
  
        if (attr->num_values > 1)
  	cupsdSetString(&printer->job_sheets[1], attr->values[1].string.text);
@@ -766,7 +766,7 @@ Trusted Extension implementation complete.
      }
      else if (!strcmp(attr->name, "requesting-user-name-allowed"))
      {
-@@ -11897,6 +12194,11 @@ */
+@@ -12039,6 +12336,11 @@ */
  
    strlcpy(username, get_username(con), userlen);
  
@@ -780,7 +780,7 @@ Trusted Extension implementation complete.
    */
 --- a/scheduler/job.c
 +++ b/scheduler/job.c
-@@ -1069,7 +1069,13 @@ "CUPS_FILETYPE=document";
+@@ -1083,7 +1083,13 @@ "CUPS_FILETYPE=document";
    if (final_content_type[0])
      envp[envc ++] = final_content_type;
  
@@ -795,7 +795,7 @@ Trusted Extension implementation complete.
    {
      if ((attr = ippFindAttribute(job->attrs, "job-sheets",
                                   IPP_TAG_NAME)) == NULL)
-@@ -1425,6 +1431,12 @@ }
+@@ -1439,6 +1445,12 @@ }
  
    unload_job(job);
  
@@ -808,7 +808,7 @@ Trusted Extension implementation complete.
    if (job->history)
      free_job_history(job);
  
-@@ -1859,6 +1871,10 @@ */
+@@ -1872,6 +1884,10 @@ */
      ippSetString(job->attrs, &job->reasons, 0, "job-completed-successfully");
    }
  
@@ -819,7 +819,7 @@ Trusted Extension implementation complete.
    job->impressions = ippFindAttribute(job->attrs, "job-impressions-completed", IPP_TAG_INTEGER);
    job->sheets      = ippFindAttribute(job->attrs, "job-media-sheets-completed", IPP_TAG_INTEGER);
    job->job_sheets  = ippFindAttribute(job->attrs, "job-sheets", IPP_TAG_NAME);
-@@ -3918,6 +3934,25 @@ newlength = ipp_length(job->attrs);
+@@ -3956,6 +3972,25 @@ newlength = ipp_length(job->attrs);
    for (i = num_pwgppds, pwgppd = pwgppds; i > 0; i --, pwgppd ++)
      newlength += 1 + strlen(pwgppd->name) + 1 + strlen(pwgppd->value);
  
@@ -845,7 +845,7 @@ Trusted Extension implementation complete.
   /*
    * Then allocate/reallocate the option buffer as needed...
    */
-@@ -4167,6 +4202,25 @@ }
+@@ -4216,6 +4251,25 @@ }
  
    cupsFreeOptions(num_pwgppds, pwgppds);
  
@@ -871,7 +871,7 @@ Trusted Extension implementation complete.
   /*
    * Return the options string...
    */
-@@ -4871,6 +4925,18 @@ */
+@@ -4920,6 +4974,18 @@ */
    if (!cupsdLoadJob(job))
      return;
  
@@ -903,7 +903,7 @@ Trusted Extension implementation complete.
  typedef struct cupsd_joblog_s		/**** Job log message ****/
 --- a/scheduler/printers.c
 +++ b/scheduler/printers.c
-@@ -104,8 +104,16 @@ p->filetype    = mimeAddType(MimeDatabas
+@@ -107,8 +107,16 @@ p->filetype    = mimeAddType(MimeDatabas
  
    _cupsRWUnlock(&MimeDatabase->lock);
  
@@ -922,7 +922,7 @@ Trusted Extension implementation complete.
  
    cupsdSetString(&p->error_policy, ErrorPolicy);
    cupsdSetString(&p->op_policy, DefaultPolicy);
-@@ -837,6 +845,91 @@ else
+@@ -858,6 +866,91 @@ else
      return (p);
  }
  
@@ -1014,7 +1014,7 @@ Trusted Extension implementation complete.
  
  /*
   * 'cupsdLoadAllPrinters()' - Load printers from the printers.conf file.
-@@ -2513,12 +2606,22 @@ }
+@@ -2534,12 +2627,22 @@ }
      ippDelete(oldattrs);
    }
  
@@ -1042,7 +1042,7 @@ Trusted Extension implementation complete.
    * Populate the document-format-supported attribute...
 --- a/scheduler/printers.h
 +++ b/scheduler/printers.h
-@@ -161,6 +161,8 @@ extern cupsd_printer_t	*cupsdFindPrinter
+@@ -162,6 +162,8 @@ extern cupsd_printer_t	*cupsdFindPrinter
  extern cupsd_quota_t	*cupsdFindQuota(cupsd_printer_t *p,
  			                const char *username);
  extern void		cupsdFreeQuotas(cupsd_printer_t *p);
@@ -1063,7 +1063,7 @@ Trusted Extension implementation complete.
  
  /*
   * Constants...
-@@ -1913,6 +1916,11 @@ /* job-priority-supported */
+@@ -1917,6 +1920,11 @@ /* job-priority-supported */
    ippAddInteger(printer->attrs, IPP_TAG_PRINTER, IPP_TAG_INTEGER, "job-priority-supported", 1);
  
    /* job-sheets-default */
